@@ -22,7 +22,8 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { UpdateClientDto } from './dto/update-client.dto';
 import { GetClientsQueryDto } from './dto/get-clients-query.dto';
-import { ClientResponseDto } from './dto/clients-response.dto';
+import { ClientsPageResponseDto } from './dto/clients-response.dto';
+import { ClientResponseDto } from './dto/client-response.dto';
 import { GetPoolQueryDto } from './dto/get-pool-query.dto';
 import { PoolResponseDto } from './dto/pool-response.dto';
 import { AddManagerDto } from './dto/add-manager.dto';
@@ -49,8 +50,11 @@ export class ClientsController {
   @LogActivity(clientCreated)
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
-  async create(@Body() dto: CreateClientDto, @CurrentUser() user: JwtPayload) {
-    return this.clientsService.createClient(dto, user);
+  async create(
+    @Body() dto: CreateClientDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ClientResponseDto> {
+    return new ClientResponseDto(await this.clientsService.createClient(dto, user));
   }
 
   // Declared before ':id' so the word "pool" is not parsed as a client id.
@@ -63,20 +67,23 @@ export class ClientsController {
   @Get('archived')
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
-  async findArchived(@Query() query: GetPoolQueryDto): Promise<ClientResponseDto> {
+  async findArchived(@Query() query: GetPoolQueryDto): Promise<ClientsPageResponseDto> {
     return this.clientsService.getArchivedClients(query);
   }
 
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
-    return this.clientsService.getClientForActor(id, user);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ClientResponseDto> {
+    return new ClientResponseDto(await this.clientsService.getClientForActor(id, user));
   }
 
   @Get()
   async findAll(
     @Query() query: GetClientsQueryDto,
     @CurrentUser() user: JwtPayload,
-  ): Promise<ClientResponseDto> {
+  ): Promise<ClientsPageResponseDto> {
     return this.clientsService.getAllClients(query, user);
   }
 
@@ -86,8 +93,8 @@ export class ClientsController {
     @Param('id', ParseIntPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateClientDto,
     @CurrentUser() user: JwtPayload,
-  ) {
-    return this.clientsService.updateClient(id, dto, user);
+  ): Promise<ClientResponseDto> {
+    return new ClientResponseDto(await this.clientsService.updateClient(id, dto, user));
   }
 
   // Archiving hides the client and everything hanging off it from every non-archive route.
@@ -105,14 +112,20 @@ export class ClientsController {
   @LogActivity(clientRestored)
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
-  async restore(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
-    return this.clientsService.restoreClient(id, user);
+  async restore(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ClientResponseDto> {
+    return new ClientResponseDto(await this.clientsService.restoreClient(id, user));
   }
 
   @Post(':id/claim')
   @LogActivity(clientClaimed)
-  async claim(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
-    return this.clientsService.claimClient(id, user);
+  async claim(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ClientResponseDto> {
+    return new ClientResponseDto(await this.clientsService.claimClient(id, user));
   }
 
   @Get(':id/managers')

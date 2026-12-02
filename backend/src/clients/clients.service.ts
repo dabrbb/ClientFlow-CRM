@@ -5,7 +5,7 @@ import { Client, Prisma } from '@prisma/client';
 import { managerScope } from 'src/common/access/manager-scope';
 import type { JwtPayload } from 'src/auth/interfaces/jwt-payload.interface';
 import { GetClientsQueryDto } from './dto/get-clients-query.dto';
-import { ClientResponseDto } from './dto/clients-response.dto';
+import { ClientsPageResponseDto } from './dto/clients-response.dto';
 import { CreateClientDto } from './dto/create-client.dto';
 import { GetPoolQueryDto } from './dto/get-pool-query.dto';
 import { PoolResponseDto } from './dto/pool-response.dto';
@@ -38,7 +38,10 @@ export class ClientsService {
     return client;
   }
 
-  async getAllClients(query: GetClientsQueryDto, actor: JwtPayload): Promise<ClientResponseDto> {
+  async getAllClients(
+    query: GetClientsQueryDto,
+    actor: JwtPayload,
+  ): Promise<ClientsPageResponseDto> {
     const { page, limit, search, status, createdAfter, managerId, sort, order } = query;
 
     const skip = (page - 1) * limit;
@@ -63,7 +66,7 @@ export class ClientsService {
       this.clientsRepository.count(filters),
     ]);
 
-    return new ClientResponseDto(clients, page, limit, total);
+    return new ClientsPageResponseDto(clients, page, limit, total);
   }
 
   async updateClient(
@@ -133,7 +136,7 @@ export class ClientsService {
     return this.getClientForActor(id, actor);
   }
 
-  async getArchivedClients(query: GetPoolQueryDto): Promise<ClientResponseDto> {
+  async getArchivedClients(query: GetPoolQueryDto): Promise<ClientsPageResponseDto> {
     const { page, limit } = query;
 
     const [clients, total] = await Promise.all([
@@ -141,7 +144,7 @@ export class ClientsService {
       this.clientsRepository.countArchived(),
     ]);
 
-    return new ClientResponseDto(clients, page, limit, total);
+    return new ClientsPageResponseDto(clients, page, limit, total);
   }
 
   async getManagers(clientId: number, actor: JwtPayload): Promise<ClientManagerResponseDto[]> {

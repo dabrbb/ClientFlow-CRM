@@ -14,7 +14,7 @@ import type { AuthenticatedRequest } from 'src/auth/interfaces/authenticated-req
 import type { JwtPayload } from 'src/auth/interfaces/jwt-payload.interface';
 import { ClientsController } from './clients.controller';
 import { ClientsService } from './clients.service';
-import { ClientResponseDto } from './dto/clients-response.dto';
+import { ClientsPageResponseDto } from './dto/clients-response.dto';
 import { PoolResponseDto } from './dto/pool-response.dto';
 
 // Real routing, pipes and RolesGuard; the service is a mock and the JWT guard puts a fixed user
@@ -161,7 +161,9 @@ describe('ClientsController (HTTP, no database)', () => {
 
   describe('GET /clients', () => {
     it('passes the signed-in user to the service', async () => {
-      clientsService.getAllClients.mockResolvedValue(new ClientResponseDto([aClient], 1, 10, 1));
+      clientsService.getAllClients.mockResolvedValue(
+        new ClientsPageResponseDto([aClient], 1, 10, 1),
+      );
 
       const res = await request(app.getHttpServer()).get('/clients');
 
@@ -173,7 +175,7 @@ describe('ClientsController (HTTP, no database)', () => {
     });
 
     it('reads managerId from the query as a number and hands it to the service', async () => {
-      clientsService.getAllClients.mockResolvedValue(new ClientResponseDto([], 1, 10, 0));
+      clientsService.getAllClients.mockResolvedValue(new ClientsPageResponseDto([], 1, 10, 0));
 
       const res = await request(app.getHttpServer()).get('/clients?managerId=2');
 
@@ -501,19 +503,19 @@ describe('ClientsController (HTTP, no database)', () => {
     it('is routed to the archive for an admin, not read as a client id', async () => {
       asAdmin();
       clientsService.getArchivedClients.mockResolvedValue(
-        new ClientResponseDto([aClient], 1, 10, 1),
+        new ClientsPageResponseDto([aClient], 1, 10, 1),
       );
 
       const res = await request(app.getHttpServer()).get('/clients/archived');
 
       expect(res.status).toBe(200);
-      expect(res.body).toEqual(asJson(new ClientResponseDto([aClient], 1, 10, 1)));
+      expect(res.body).toEqual(asJson(new ClientsPageResponseDto([aClient], 1, 10, 1)));
       expect(clientsService.getClientForActor).not.toHaveBeenCalled();
     });
 
     it('reads page and limit from the query and applies defaults', async () => {
       asAdmin();
-      clientsService.getArchivedClients.mockResolvedValue(new ClientResponseDto([], 3, 5, 0));
+      clientsService.getArchivedClients.mockResolvedValue(new ClientsPageResponseDto([], 3, 5, 0));
 
       await request(app.getHttpServer()).get('/clients/archived?page=3&limit=5');
       await request(app.getHttpServer()).get('/clients/archived');
@@ -537,6 +539,50 @@ describe('ClientsController (HTTP, no database)', () => {
       expect(tooBig.status).toBe(400);
       expect(unknown.status).toBe(400);
       expect(clientsService.getArchivedClients).not.toHaveBeenCalled();
+    });
+  });
+
+  // The responses used to be the raw Prisma Client. They are mapped through ClientResponseDto now,
+  // and the JSON must stay exactly the same.
+  describe('response contract: the JSON is the same as the raw Client row', () => {
+    const withExtra = { ...aClient, internalNote: 'must not leak' } as Client;
+
+    it.each([
+      ['POST /clients', 'post', '/clients', 'createClient', 201],
+      ['GET /clients/:id', 'get', '/clients/5', 'getClientForActor', 200],
+      ['PATCH /clients/:id', 'patch', '/clients/5', 'updateClient', 200],
+      ['POST /clients/:id/claim', 'post', '/clients/5/claim', 'claimClient', 201],
+      ['POST /clients/:id/restore', 'post', '/clients/5/restore', 'restoreClient', 201],
+    ] as const)('%s', async (_name, method, url, serviceMethod, status) => {
+      asAdmin();
+      clientsService[serviceMethod].mockResolvedValue(withExtra);
+      // claim and restore ignore the body; create and update need a valid one.
+      const res = await request(app.getHttpServer())[method](url).send({ name: 'Acme' });
+
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual(asJson(aClient));
+      expect(Object.keys(res.body as object)).toEqual(Object.keys(aClient));
+      expect(res.body).not.toHaveProperty('internalNote');
+    });
+
+    it('GET /clients and GET /clients/archived map every item the same way', async () => {
+      asAdmin();
+      clientsService.getAllClients.mockResolvedValue(
+        new ClientsPageResponseDto([withExtra], 1, 10, 1),
+      );
+      clientsService.getArchivedClients.mockResolvedValue(
+        new ClientsPageResponseDto([withExtra], 1, 10, 1),
+      );
+      const expected = {
+        data: [asJson(aClient)],
+        meta: { page: 1, limit: 10, total: 1, pages: 1 },
+      };
+
+      const list = await request(app.getHttpServer()).get('/clients');
+      const archived = await request(app.getHttpServer()).get('/clients/archived');
+
+      expect(list.body).toEqual(expected);
+      expect(archived.body).toEqual(expected);
     });
   });
 });

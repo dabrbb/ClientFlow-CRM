@@ -18,6 +18,7 @@ import { GetTasksQueryDto } from './dto/get-tasks-query.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { TaskResponseDto } from './dto/task-response.dto';
+import { TaskCreatedResponseDto } from './dto/task-created-response.dto';
 import { LogActivity } from 'src/activity/log-activity.decorator';
 import { taskCreated, taskStatusChanged, taskUpdated } from 'src/activity/activity-mappers';
 import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
@@ -29,8 +30,11 @@ export class TasksController {
 
   @Post()
   @LogActivity(taskCreated)
-  async create(@Body() dto: CreateTaskDto, @CurrentUser() user: JwtPayload) {
-    return this.tasksService.createTask(dto, user);
+  async create(
+    @Body() dto: CreateTaskDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<TaskCreatedResponseDto> {
+    return new TaskCreatedResponseDto(await this.tasksService.createTask(dto, user));
   }
 
   @Get()

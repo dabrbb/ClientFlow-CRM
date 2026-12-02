@@ -1,7 +1,8 @@
 import { Client } from '@prisma/client';
+import { ClientResponseDto } from './client-response.dto';
 
-export class ClientResponseDto {
-  readonly data: Client[];
+export class ClientsPageResponseDto {
+  readonly data: ClientResponseDto[];
 
   readonly meta: {
     page: number;
@@ -11,7 +12,7 @@ export class ClientResponseDto {
   };
 
   constructor(clients: Client[], page: number, limit: number, total: number) {
-    this.data = clients;
+    this.data = clients.map((client) => new ClientResponseDto(client));
 
     this.meta = {
       page,

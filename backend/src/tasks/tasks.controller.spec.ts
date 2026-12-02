@@ -370,6 +370,18 @@ describe('TasksController (HTTP, no database)', () => {
         assigneeId: 2,
       });
     });
+
+    it('POST /tasks keeps returning the bare task row: same JSON, no relations, no extra fields', async () => {
+      tasksService.createTask.mockResolvedValue({ ...createdTask, internalNote: 'x' } as Task);
+
+      const res = await request(app.getHttpServer())
+        .post('/tasks')
+        .send({ title: 'Call the client', assigneeId: 2 });
+
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual(asJson(createdTask));
+      expect(Object.keys(res.body as object)).toEqual(Object.keys(createdTask));
+    });
   });
 
   describe('who is asking', () => {
