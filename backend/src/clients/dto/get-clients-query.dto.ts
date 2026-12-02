@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ClientStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -14,12 +15,14 @@ import {
 import { DATE_OR_INSTANT } from 'src/common/validation/date-or-instant';
 
 export class GetClientsQueryDto {
+  @ApiPropertyOptional({ type: Number, minimum: 1, default: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   page: number = 1;
 
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100, default: 10 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -27,22 +30,38 @@ export class GetClientsQueryDto {
   @Max(100)
   limit: number = 10;
 
+  @ApiPropertyOptional({ description: 'Text to look for in the client fields' })
   @IsOptional()
   @IsString()
   search?: string;
 
+  @ApiPropertyOptional({ enum: ClientStatus, enumName: 'ClientStatus' })
   @IsOptional()
   @IsEnum(ClientStatus)
   status?: ClientStatus;
 
   // Only clients this user is assigned to. It narrows what the caller may already see, it never
   // widens it: a manager asking for a colleague gets the clients they share.
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    description:
+      'Only clients this user is assigned to. It only narrows what the caller may see: a ' +
+      'manager asking for a colleague gets the clients they share, an unknown id gives an empty list.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   managerId?: number;
 
+  @ApiPropertyOptional({
+    description:
+      'Inclusive (createdAt >= value). YYYY-MM-DD (UTC midnight) or an ISO 8601 date-time ' +
+      'ending with Z or an offset such as +03:00 (encode the plus sign as %2B in a URL). ' +
+      'A date-time without a zone is rejected.',
+    example: '2026-01-31T10:00:00Z',
+  })
   @IsOptional()
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(DATE_OR_INSTANT, {
@@ -51,10 +70,12 @@ export class GetClientsQueryDto {
   })
   createdAfter?: string;
 
+  @ApiPropertyOptional({ enum: ['name', 'createdAt'], default: 'createdAt' })
   @IsOptional()
   @IsIn(['name', 'createdAt'])
   sort: 'name' | 'createdAt' = 'createdAt';
 
+  @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()
   @IsIn(['asc', 'desc'])
   order: 'asc' | 'desc' = 'desc';

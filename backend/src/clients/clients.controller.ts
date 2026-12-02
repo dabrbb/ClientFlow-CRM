@@ -38,8 +38,18 @@ import {
   managerAdded,
   managerRemoved,
 } from 'src/activity/activity-mappers';
+import {
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ApiAuth, ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
 import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
 
+@ApiTags('Clients')
+@ApiAuth()
 @Controller('clients')
 @UseGuards(JwtAuthGuard)
 export class ClientsController {
@@ -50,6 +60,12 @@ export class ClientsController {
   @LogActivity(clientCreated)
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Create a client (admin only)',
+    description: 'The new client starts in the pool: nobody is assigned until a manager claims it.',
+  })
+  @ApiCreatedResponse({ type: ClientResponseDto })
+  @ApiErrors(400, 403)
   async create(
     @Body() dto: CreateClientDto,
     @CurrentUser() user: JwtPayload,
@@ -59,6 +75,14 @@ export class ClientsController {
 
   // Declared before ':id' so the word "pool" is not parsed as a client id.
   @Get('pool')
+  @ApiOperation({
+    summary: 'List the client pool',
+    description:
+      'Clients with no manager, oldest first. Any signed-in user. Only id, name, status and ' +
+      'createdAt are shown: contacts stay hidden until the client is claimed.',
+  })
+  @ApiOkResponse({ type: PoolResponseDto })
+  @ApiErrors(400)
   async findPool(@Query() query: GetPoolQueryDto): Promise<PoolResponseDto> {
     return this.clientsService.getPool(query);
   }
@@ -67,11 +91,27 @@ export class ClientsController {
   @Get('archived')
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'List archived clients (admin only)',
+    description:
+      'Newest archived first. An archived client is invisible to everyone, an admin included, ' +
+      'on every route except the three archive routes.',
+  })
+  @ApiOkResponse({ type: ClientsPageResponseDto })
+  @ApiErrors(400, 403)
   async findArchived(@Query() query: GetPoolQueryDto): Promise<ClientsPageResponseDto> {
     return this.clientsService.getArchivedClients(query);
   }
 
   @Get(':id')
+  @ApiOperation({
+    summary: 'Get a client',
+    description:
+      'A manager sees a client only while assigned to it; an admin sees every active client. ' +
+      'A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one. Use the pool endpoint for pool clients.',
+  })
+  @ApiOkResponse({ type: ClientResponseDto })
+  @ApiErrors(404)
   async findOne(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -80,6 +120,14 @@ export class ClientsController {
   }
 
   @Get()
+  @ApiOperation({
+    summary: 'List clients',
+    description:
+      'Paged, with search, filters and sort. A manager gets only the clients assigned to them; ' +
+      'an admin gets every active client, pool clients included.',
+  })
+  @ApiOkResponse({ type: ClientsPageResponseDto })
+  @ApiErrors(400)
   async findAll(
     @Query() query: GetClientsQueryDto,
     @CurrentUser() user: JwtPayload,
@@ -89,6 +137,13 @@ export class ClientsController {
 
   @Patch(':id')
   @LogActivity(clientUpdated)
+  @ApiOperation({
+    summary: 'Update a client',
+    description:
+      'Send at least one field. name cannot be null; null clears email and phone. A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one.',
+  })
+  @ApiOkResponse({ type: ClientResponseDto })
+  @ApiErrors(400, 404)
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateClientDto,
@@ -104,6 +159,15 @@ export class ClientsController {
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Archive a client (admin only)',
+    description:
+      'Soft delete: only stamps deletedAt. Managers, deals, tasks and notes are kept and come ' +
+      'back with a restore. Open tasks do not block archiving.',
+  })
+  @ApiNoContentResponse({ description: 'Archived' })
+  @ApiError(403)
+  @ApiError(404, 'The client does not exist or is already archived')
   async archive(@Param('id', ParseIntPipe) id: number): Promise<void> {
     await this.clientsService.archiveClient(id);
   }
@@ -112,6 +176,14 @@ export class ClientsController {
   @LogActivity(clientRestored)
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Restore an archived client (admin only)',
+    description: 'The same managers, deals, tasks and notes are visible again.',
+  })
+  @ApiCreatedResponse({ type: ClientResponseDto })
+  @ApiError(403)
+  @ApiError(404, 'The client does not exist')
+  @ApiError(409, 'The client is not archived')
   async restore(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -121,6 +193,15 @@ export class ClientsController {
 
   @Post(':id/claim')
   @LogActivity(clientClaimed)
+  @ApiOperation({
+    summary: 'Take a client from the pool',
+    description:
+      'Assigns the caller as the only manager. Two managers claiming at once: one succeeds, ' +
+      'the other gets 409.',
+  })
+  @ApiCreatedResponse({ type: ClientResponseDto })
+  @ApiError(404, 'The client does not exist or is archived')
+  @ApiError(409, 'The client is already assigned to a manager')
   async claim(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -129,6 +210,13 @@ export class ClientsController {
   }
 
   @Get(':id/managers')
+  @ApiOperation({
+    summary: 'List the managers of a client',
+    description:
+      'A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one.',
+  })
+  @ApiOkResponse({ type: [ClientManagerResponseDto] })
+  @ApiErrors(404)
   async findManagers(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -138,6 +226,16 @@ export class ClientsController {
 
   @Post(':id/managers')
   @LogActivity(managerAdded)
+  @ApiOperation({
+    summary: 'Assign a user to a client',
+    description:
+      'Any assigned manager or an admin may add any existing user, an admin included, with no ' +
+      'consent step.',
+  })
+  @ApiCreatedResponse({ type: ClientManagerResponseDto })
+  @ApiError(400)
+  @ApiError(404, 'The client is not visible to the caller, or the user does not exist')
+  @ApiError(409, 'The user is already assigned to the client')
   async addManager(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: AddManagerDto,
@@ -149,6 +247,18 @@ export class ClientsController {
   @Delete(':id/managers/:userId')
   @LogActivity(managerRemoved)
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Remove a manager from a client',
+    description:
+      'Any assigned manager or an admin may remove anyone, themselves included. When the last ' +
+      'manager goes, the client returns to the pool.',
+  })
+  @ApiNoContentResponse({ description: 'Removed' })
+  @ApiError(404, 'The client is not visible to the caller, or the user is not assigned to it')
+  @ApiError(
+    409,
+    'The manager still has TODO or IN_PROGRESS tasks on this client: hand them over with PATCH /tasks/{id} or close them first',
+  )
   async removeManager(
     @Param('id', ParseIntPipe) id: number,
     @Param('userId', ParseIntPipe) userId: number,

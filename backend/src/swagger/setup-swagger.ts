@@ -3,6 +3,8 @@ import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 
 export const SWAGGER_PATH = 'api/docs';
 export const BEARER_AUTH = 'bearer';
+// POST /auth/refresh takes the refresh token, not the access token, in the Authorization header.
+export const REFRESH_BEARER_AUTH = 'refresh-bearer';
 
 // Kept apart from main.ts so tests can build the same document from the real AppModule.
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
@@ -12,7 +14,24 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       'REST API of ClientFlow CRM: clients, deals, tasks, notes, dashboard and audit log.',
     )
     .setVersion('1.0')
-    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, BEARER_AUTH)
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Access token from POST /auth/login or /auth/register',
+      },
+      BEARER_AUTH,
+    )
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Refresh token, used only by POST /auth/refresh',
+      },
+      REFRESH_BEARER_AUTH,
+    )
     .build();
 
   return SwaggerModule.createDocument(app, config);

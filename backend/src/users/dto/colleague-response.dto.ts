@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import type { Colleague } from '../users.repository';
 
@@ -9,7 +10,12 @@ export class ColleagueResponseDto {
     this.role = colleague.role;
   }
 
+  @ApiProperty({ example: 12 })
   readonly id: number;
+
+  @ApiProperty({ example: 'Anna Petrova' })
   readonly name: string;
+
+  @ApiProperty({ enum: Role, enumName: 'Role' })
   readonly role: Role;
 }

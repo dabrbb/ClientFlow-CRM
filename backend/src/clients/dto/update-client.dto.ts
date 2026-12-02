@@ -1,17 +1,36 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 
 export class UpdateClientDto {
   // ValidateIf instead of IsOptional: the name column is required, so null must be a 400.
   // email and phone are nullable columns, so null (clear the value) stays allowed for them.
+  @ApiPropertyOptional({
+    description: 'Required column: cannot be null',
+    minLength: 2,
+    maxLength: 100,
+  })
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
   name?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'email',
+    nullable: true,
+    description: 'null clears it',
+  })
   @IsOptional()
   @IsEmail()
   email?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    minLength: 5,
+    maxLength: 30,
+    nullable: true,
+    description: 'null clears it',
+  })
   @IsOptional()
   @IsString()
   @Length(5, 30)

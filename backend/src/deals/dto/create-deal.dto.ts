@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DealStage } from '@prisma/client';
 import {
   IsEnum,
@@ -12,23 +13,47 @@ import {
 import { IsExpectedCloseDate } from './expected-close-date.decorator';
 
 export class CreateDealDto {
+  @ApiProperty({ minLength: 2, maxLength: 100, example: 'Website redesign' })
   @IsString()
   @Length(2, 100)
   title!: string;
 
+  @ApiPropertyOptional({
+    type: Number,
+    description: 'Positive, at most 2 decimals. Left out means no value.',
+    example: 3500,
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
   value?: number;
 
   // The field may be left out, but an explicit null is rejected; IsOptional would let it through.
+  @ApiPropertyOptional({
+    enum: DealStage,
+    enumName: 'DealStage',
+    default: DealStage.NEW,
+    description: 'Any stage is allowed at creation. null is rejected.',
+  })
   @ValidateIf((_, value) => value !== undefined)
   @IsEnum(DealStage)
   stage?: DealStage;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Strictly YYYY-MM-DD (no time, no zone); a date in the past is allowed.',
+    example: '2026-12-31',
+  })
   @IsExpectedCloseDate()
   expectedCloseDate?: string | null;
 
+  @ApiProperty({
+    description:
+      'The client of the deal. The caller must be assigned to it (an admin: any active client).',
+    example: 5,
+  })
   @IsInt()
   @IsPositive()
   clientId!: number;

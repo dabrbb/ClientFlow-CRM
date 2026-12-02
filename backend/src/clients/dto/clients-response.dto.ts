@@ -1,9 +1,13 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Client } from '@prisma/client';
+import { PageMetaDto } from 'src/common/swagger/page-meta.dto';
 import { ClientResponseDto } from './client-response.dto';
 
 export class ClientsPageResponseDto {
+  @ApiProperty({ type: [ClientResponseDto] })
   readonly data: ClientResponseDto[];
 
+  @ApiProperty({ type: PageMetaDto })
   readonly meta: {
     page: number;
     limit: number;

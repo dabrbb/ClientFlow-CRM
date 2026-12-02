@@ -21,8 +21,12 @@ import { TaskResponseDto } from './dto/task-response.dto';
 import { TaskCreatedResponseDto } from './dto/task-created-response.dto';
 import { LogActivity } from 'src/activity/log-activity.decorator';
 import { taskCreated, taskStatusChanged, taskUpdated } from 'src/activity/activity-mappers';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiAuth, ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
 import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
 
+@ApiTags('Tasks')
+@ApiAuth()
 @Controller('tasks')
 @UseGuards(JwtAuthGuard)
 export class TasksController {
@@ -30,6 +34,18 @@ export class TasksController {
 
   @Post()
   @LogActivity(taskCreated)
+  @ApiOperation({
+    summary: 'Create a task',
+    description:
+      'Returns the bare task row (assigneeId, dealId), without the assignee and deal objects ' +
+      'that the other task routes include. A task with a deal may only be given to a user ' +
+      "assigned to the deal's client (400 otherwise, an admin assignee included). A task " +
+      'without a deal: a manager may name only themselves (403), an admin anyone.',
+  })
+  @ApiCreatedResponse({ type: TaskCreatedResponseDto })
+  @ApiError(400, "Invalid body, or the assignee is not assigned to the deal's client")
+  @ApiError(403, 'A manager named someone else as the assignee of a task without a deal')
+  @ApiError(404, 'The deal or the assignee does not exist, or the caller may not see the deal')
   async create(
     @Body() dto: CreateTaskDto,
     @CurrentUser() user: JwtPayload,
@@ -38,17 +54,42 @@ export class TasksController {
   }
 
   @Get()
+  @ApiOperation({
+    summary: 'List tasks',
+    description:
+      'Not paged. Returns the tasks the caller may see; with mine=true only those assigned to ' +
+      'the caller.',
+  })
+  @ApiOkResponse({ type: [TaskResponseDto] })
+  @ApiError(400, 'Unknown query parameter, or mine is not exactly "true" or "false"')
   async findAll(@Query() query: GetTasksQueryDto, @CurrentUser() user: JwtPayload) {
     return this.tasksService.getAllTasks(user, { assigneeId: query.mine ? user.sub : undefined });
   }
 
   @Get(':id')
+  @ApiOperation({
+    summary: 'Get a task',
+    description:
+      "A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
+  })
+  @ApiOkResponse({ type: TaskResponseDto })
+  @ApiErrors(404)
   async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
     return this.tasksService.getTaskById(id, user);
   }
 
   @Patch(':id')
   @LogActivity(taskUpdated)
+  @ApiOperation({
+    summary: 'Update a task, or hand it over',
+    description:
+      'Send at least one field. title, status and assigneeId cannot be null; null clears ' +
+      "description and dueDate. Handing over (assigneeId) follows the creation rules. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
+  })
+  @ApiOkResponse({ type: TaskResponseDto })
+  @ApiError(400, "Invalid body, or the new assignee is not assigned to the deal's client")
+  @ApiError(403, 'A manager handed a task without a deal to someone else')
+  @ApiError(404, 'The task or the new assignee does not exist, or the caller may not see the task')
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateTaskDto,
@@ -59,6 +100,13 @@ export class TasksController {
 
   @Patch(':id/status')
   @LogActivity(taskStatusChanged)
+  @ApiOperation({
+    summary: 'Change the status of a task',
+    description:
+      "Shortcut for PATCH /tasks/{id} with only a status. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
+  })
+  @ApiOkResponse({ type: TaskResponseDto })
+  @ApiErrors(400, 404)
   async updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateTaskStatusDto,
