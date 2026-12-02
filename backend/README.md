@@ -1,6 +1,6 @@
 # ClientFlow CRM: backend
 
-A REST API for a small-team CRM: clients, deals and tasks, with JWT authentication, roles and per-client access. Built with **NestJS 11**, **Prisma 6** and **PostgreSQL**. There is no frontend in this repository.
+A REST API for a small-team CRM: clients, deals and tasks, with JWT authentication, roles and per-client access. Built with **NestJS 11**, **Prisma 6** and **PostgreSQL**, documented with Swagger/OpenAPI. There is no frontend in this repository.
 
 The project overview, the architecture diagram and the roadmap are in the [root README](../README.md). This file covers what the backend does and how to run it.
 
@@ -13,8 +13,43 @@ The project overview, the architecture diagram and the roadmap are in the [root 
 - **Notes.** Comments on a deal; only the author or an admin may change or delete a note.
 - **Dashboard.** Counts and revenue over what the caller may see.
 - **Activity log.** An append-only audit trail of data-changing requests, readable by an admin.
+- **API documentation.** Swagger UI and the OpenAPI JSON (see [API documentation](#api-documentation)).
+- **One error format** for every failure (see [Error format](#error-format)).
 
 Access is decided per client. A manager sees a client, its deals, tasks and notes only while assigned to it; anything else answers **404**, the same as a missing record. An admin sees everything.
+
+## API documentation
+
+With the server running (and not started with `NODE_ENV=production`):
+
+- Swagger UI: `http://localhost:3000/api/docs`
+- OpenAPI JSON: `http://localhost:3000/api/docs-json`
+
+In production mode neither URL is served (both answer 404). Routes are grouped by tag (Auth, Users, Clients, Deals, Tasks, Notes, Dashboard, Activity log, Health). Each route lists its summary, the access rules, the request and response schemas and the error statuses it can return.
+
+To try protected routes, log in (`POST /auth/login`), copy the `accessToken` and press **Authorize**. There are two schemes: `bearer` takes the access token and is used by every protected route, and `refresh-bearer` takes the refresh token and is used only by `POST /auth/refresh`. `POST /auth/logout` takes the access token.
+
+The documentation is checked by tests: a route, guard or DTO field that is added or changed without matching annotations fails the suite.
+
+## Error format
+
+Every error, whoever raises it, leaves the API in one shape:
+
+```json
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "This client is already assigned to a manager",
+  "path": "/clients/5/claim",
+  "timestamp": "2026-12-02T17:51:13.715Z"
+}
+```
+
+- `error` is the HTTP reason phrase; `path` is the request URL; `message` is a string, or a list of strings for validation errors (400).
+- **Statuses.** 400 invalid input (also a non-numeric id in the path); 401 missing, invalid or expired token; 403 not allowed for your role; 404 not found or not visible to you; 409 conflict with the current state; 500 unexpected error.
+- **Database errors.** A unique-constraint violation is a 409 (`A record with the same unique value already exists`), also when two requests race, for example two simultaneous registrations of one email. A missing record reported by the database is a 404 (`Record not found`). The texts are fixed: column names and values never reach the client.
+- **Unexpected errors** are a 500 with `Internal server error`. The real error and its stack are written only to the server log.
+- **`PATCH` bodies.** An update must contain at least one field (an empty object or an array is a 400), and `null` is rejected for required fields (for example a client `name`, a deal `title`, a task `status`). For fields that may be empty, `null` clears the value (for example a client `phone`, a task `dueDate`).
 
 ## Archiving clients
 
@@ -30,14 +65,15 @@ Clients are never physically deleted. Archiving sets `Client.deletedAt`, and res
 
 ## API
 
-All routes except `register`, `login` and `refresh` require `Authorization: Bearer <access token>`.
+`GET /`, `POST /auth/register` and `POST /auth/login` are public. `POST /auth/refresh` takes the **refresh** token in `Authorization: Bearer <token>`; every other route takes the **access** token the same way. Request and response schemas are in Swagger UI.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| POST | `/auth/register` | public | Create an account, returns tokens |
+| GET | `/` | public | Health check: `name`, `status`, `version` |
+| POST | `/auth/register` | public | Create an account (role `MANAGER`), returns tokens and the user |
 | POST | `/auth/login` | public | Log in, returns tokens |
 | POST | `/auth/refresh` | refresh token | Exchange a refresh token for a new pair |
-| POST | `/auth/logout` | signed in | Invalidate the refresh token |
+| POST | `/auth/logout` | signed in | End the refresh session (send the access token) |
 | GET | `/users/me` | signed in | Current user |
 | GET | `/users/colleagues` | signed in | Everyone as `id`, `name`, `role` |
 | GET | `/users` | **ADMIN** | All users |
@@ -73,31 +109,65 @@ All routes except `register`, `login` and `refresh` require `Authorization: Bear
 
 ## Setup
 
-Requirements: Node.js 20+ and a running PostgreSQL instance.
+Requirements: a running PostgreSQL instance and Node.js. The project is developed and tested on Node.js 25; the ESM-only dependencies are loaded with `require()`, which needs a Node release with default `require(esm)` support (20.19+ or 22.12+). This lower bound is derived from the dependencies and Node's release notes; the project has **not** been run on those versions, and other versions are not verified either.
 
 ```bash
 cd backend
 npm install
 cp .env.example .env            # then fill in DATABASE_URL and the two JWT secrets
 npx prisma generate
-npx prisma migrate deploy       # applies pending migrations, never resets the database
-npm run start:dev               # http://localhost:3000
+npx prisma migrate deploy       # applies pending migrations, never resets the database;
+                                # the database from DATABASE_URL must already exist
+npm run start:dev               # http://localhost:3000, docs at /api/docs
 ```
 
-`.env` is validated at startup and the app refuses to boot if a value is missing or malformed. The variables are `DATABASE_URL`, `PORT`, `NODE_ENV`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (16+ characters each), `JWT_ACCESS_EXPIRES` and `JWT_REFRESH_EXPIRES` (a unit is required: `15m`, `7d`).
+### Environment variables
 
-There is no API to make someone an admin. Promote the first one in the database (`UPDATE "User" SET role = 'ADMIN' WHERE email = '...'`) and log in again, because the role is stored in the token.
+Read from `backend/.env` (copy `.env.example`) and validated at startup: the app refuses to boot if a value is missing or malformed.
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `DATABASE_URL` | yes | PostgreSQL URL, starting with `postgresql://` or `postgres://` |
+| `PORT` | no | 1-65535, default `3000` |
+| `NODE_ENV` | no | `development`, `production` or `test`; `production` turns the Swagger docs off |
+| `JWT_ACCESS_SECRET` | yes | at least 16 characters |
+| `JWT_REFRESH_SECRET` | yes | at least 16 characters |
+| `JWT_ACCESS_EXPIRES` | yes | lifetime of the access token: a number plus a unit (`ms`, `s`, `m`, `h`, `d`, `w`, `y`), for example `15m` |
+| `JWT_REFRESH_EXPIRES` | yes | lifetime of the refresh token, same format, for example `7d` |
+
+### The first admin
+
+There is no API to make someone an admin. Register, promote the user in the database (`UPDATE "User" SET role = 'ADMIN' WHERE email = '...'`) and log in again, because the role is stored in the token.
 
 ## Commands
 
 ```bash
 npm run start:dev      # dev server with watch
+npm run start          # dev server without watch
+npm run start:debug    # dev server with the debugger and watch
 npm run build          # compile to dist/
-npm run start:prod     # run the compiled build
-npm test               # unit tests
-npm run test:cov       # with coverage
+npm run start:prod     # run the compiled build (node dist/main)
+npm test               # the whole suite
+npm run test:watch     # tests in watch mode
+npm run test:cov       # with coverage (written to coverage/)
 npm run lint           # ESLint, report only
-npx tsc --noEmit --incremental false   # type-check
+npm run lint:fix       # ESLint with automatic fixes
+npm run format         # Prettier on src/ and test/
+npx tsc --noEmit --incremental false   # type-check without writing files
+npx prisma generate                    # regenerate the Prisma client after a schema change
+npx prisma migrate deploy              # apply migrations
+npx prisma migrate dev --name <name>   # create and apply a new migration (development only)
 ```
 
-Always run tests through `npm test`: several dependencies are ESM-only and Jest needs Node's `--experimental-vm-modules` flag, which the script sets. Date-dependent code should be checked under several time zones, for example `TZ=Asia/Tokyo npm test`. The e2e script (`npm run test:e2e`) is not working yet; it is planned for the Docker stage.
+### Tests
+
+The suite runs with `npm test` (single file: `npm test -- src/auth/auth.service.spec.ts`). It consists of unit tests, HTTP tests of the controllers with a mocked service, and integration tests that boot the real application module with only the database client replaced by a mock, so none of it needs a database. The guard tests fail when a new route is added without its audit-log marker or its Swagger annotations.
+
+Always go through `npm test`: several dependencies are ESM-only and Jest needs Node's `--experimental-vm-modules` flag, which the script sets (Node prints an `ExperimentalWarning` for it; it is harmless). Date-dependent code should be checked under several time zones, for example `TZ=Asia/Tokyo npm test` (bash syntax).
+
+The e2e script (`npm run test:e2e`) does not work yet: it still contains the starter test and is planned for the Docker stage, together with tests against a real database.
+
+### Notes
+
+- On Windows, `npx prisma generate` can fail with `EPERM` on `query_engine-windows.dll.node` while the dev server is running. Stop the server, generate, and start it again.
+- With git `autocrlf` on Windows, `npm run format` rewrites the line endings of files you did not touch. Format only the files you changed: `npx prettier --write <file>`.

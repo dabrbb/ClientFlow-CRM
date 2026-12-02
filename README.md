@@ -1,22 +1,23 @@
 # ClientFlow CRM
 
-A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log.
+A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log. The API is documented with Swagger/OpenAPI and reports every error in one format.
 
-> 🚧 **Work in progress.** The backend core is in place and covered by unit tests; see the [roadmap](#roadmap) for what comes next.
+> 🚧 **Work in progress.** Stages 1-14 of the plan are done: the backend is complete, documented and covered by tests. What is left is stage 15: Docker, seed data and end-to-end tests against a real database; see the [roadmap](#roadmap).
 
 ## Tech stack
 
 - **NestJS 11** with **TypeScript**
 - **PostgreSQL** with **Prisma ORM** (schema and migrations)
-- **JWT** access and refresh tokens with **Passport**, passwords hashed with **bcrypt**
+- **JWT** access and refresh tokens with **Passport**, passwords hashed with **bcryptjs**
 - **class-validator** / **class-transformer** for request validation
-- **Jest** for unit tests, **ESLint** and **Prettier**
+- **Swagger / OpenAPI** (`@nestjs/swagger`) for the API documentation
+- **Jest** and **supertest** for tests, **ESLint** and **Prettier**
 
 ## What works today
 
 **Authentication**
 - Register, login, logout and token refresh
-- Short-lived access token plus a refresh token that is **rotated on every refresh**; only a bcrypt hash of the refresh token is stored, so a database leak does not expose live tokens
+- Short-lived access token plus a refresh token that is **rotated on every refresh**; only a bcrypt hash of the refresh token's signature is stored, so a database leak does not expose live tokens
 - Roles (`ADMIN`, `MANAGER`) with a custom `@Roles()` decorator and `RolesGuard`
 
 **Clients**
@@ -46,10 +47,36 @@ A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT
 - An append-only audit trail of successful data-changing requests (who did what to which record), readable by an admin with paging and filters
 - Stores only allow-listed facts such as ids, stages and the names of changed fields, never contacts, titles or note text
 
+**API documentation**
+- Swagger UI at `/api/docs` and the raw OpenAPI JSON at `/api/docs-json`, available when the app is not started with `NODE_ENV=production`
+- Every route has a summary, the schemas of its request and response, its possible error statuses and the access rules; the **Authorize** button takes the access token (all protected routes) or, separately, the refresh token (only `POST /auth/refresh`)
+- Tests keep the documentation in step with the code: a new route, a changed guard or a DTO field without matching annotations fails the suite
+
+**Errors**
+- One error format for everything, see [Error format](#error-format)
+- A unique-constraint violation (for example two simultaneous registrations of one email) is a 409 and a missing record a 404; any unexpected failure is a 500 with a generic message, and the details stay in the server log
+- `PATCH` routes reject an empty body and `null` for required fields with 400
+
 **Quality**
 - Environment variables validated at startup: the app refuses to boot with a missing secret or a malformed duration
 - Global `ValidationPipe` with whitelisting: unknown fields are rejected with 400
-- **985 unit tests** across services, repositories, controllers, DTOs and the audit log
+- **1478 tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database), checked under several time zones
+
+## Error format
+
+Every error response has the same shape:
+
+```json
+{
+  "statusCode": 404,
+  "error": "Not Found",
+  "message": "Client not found",
+  "path": "/clients/999",
+  "timestamp": "2026-12-02T17:51:13.715Z"
+}
+```
+
+`message` is a string, or a list of strings when request validation fails (400). The statuses used: 400 (invalid input), 401 (missing or invalid token), 403 (not allowed for your role), 404 (not found, or not visible to you), 409 (conflict with the current state), 500 (unexpected error).
 
 ## Access model
 
@@ -84,7 +111,9 @@ backend/src
 ├── notes/
 ├── dashboard/
 ├── activity/    # audit log: @LogActivity, interceptor, mappers, GET /activity
-├── common/      # @CurrentUser, @Roles, RolesGuard, managerScope
+├── common/      # @CurrentUser, @Roles, RolesGuard, managerScope,
+│                #   exception filter, request pipes, Swagger helpers
+├── swagger/     # OpenAPI setup (/api/docs) and its tests
 ├── config/      # environment validation
 └── prisma/      # PrismaService
 ```
@@ -108,14 +137,17 @@ erDiagram
 
 ## API
 
-All routes except `register`, `login` and `refresh` require `Authorization: Bearer <access token>`.
+The full, always current description of every route (request and response schemas, error statuses) is in Swagger UI at `/api/docs`. The table below is a summary.
+
+`GET /`, `POST /auth/register` and `POST /auth/login` are public. `POST /auth/refresh` takes the **refresh** token in `Authorization: Bearer <token>`; every other route takes the **access** token the same way.
 
 | Method | Route | Description |
 |---|---|---|
-| POST | `/auth/register` | Create an account, returns tokens |
+| GET | `/` | Health check: name, status and version |
+| POST | `/auth/register` | Create an account (role `MANAGER`), returns tokens and the user |
 | POST | `/auth/login` | Log in, returns tokens |
 | POST | `/auth/refresh` | Exchange a refresh token for a new pair |
-| POST | `/auth/logout` | Invalidate the refresh token |
+| POST | `/auth/logout` | End the refresh session (send the access token) |
 | GET | `/users/me` | Current user |
 | GET | `/users/colleagues` | Everyone as `id`, `name`, `role`, to pick a second manager |
 | GET | `/users` | All users with full data (**ADMIN** only) |
@@ -149,15 +181,20 @@ All routes except `register`, `login` and `refresh` require `Authorization: Bear
 
 ## Getting started
 
-Requirements: Node.js 20+ and a running PostgreSQL instance.
+Requirements: a running PostgreSQL instance and Node.js. The project is developed and tested on Node.js 25; the ESM-only dependencies are loaded with `require()`, which needs a Node release with default `require(esm)` support (20.19+ or 22.12+). This lower bound is derived from the dependencies and Node's release notes; the project has **not** been run on those versions, and other versions are not verified either.
 
 ```bash
 cd backend
 npm install
 cp .env.example .env          # then fill in DATABASE_URL and two JWT secrets (16+ chars)
-npx prisma migrate dev
+npx prisma generate
+npx prisma migrate deploy     # applies pending migrations; the database from DATABASE_URL must already exist
 npm run start:dev             # http://localhost:3000
 ```
+
+Then open **http://localhost:3000/api/docs** for the interactive documentation.
+
+There is no API to make someone an admin: register, promote the user in the database (`UPDATE "User" SET role = 'ADMIN' WHERE email = '...'`) and log in again, because the role is stored in the token.
 
 Run the tests:
 
@@ -165,6 +202,8 @@ Run the tests:
 npm test
 npm run test:cov              # with coverage report
 ```
+
+The environment variables, all commands and the project notes are in [backend/README.md](backend/README.md).
 
 ## Roadmap
 
@@ -179,6 +218,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] 11. Dashboard: clients, active/won/lost deals, revenue, tasks due today
 - [x] 12. Activity log: who changed what and when
 - [x] 13. Soft delete: an admin archives and restores clients
+- [x] 14. Swagger docs and a global error handler (one error format, unique-constraint and not-found errors mapped to 409 and 404)
 
 **Implemented, closing the gaps**
 - [x] 5. Clients CRUD
@@ -190,7 +230,6 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] `managerId` filter on `GET /clients`: only clients a given manager works on (it narrows what the caller can already see)
 
 **Next**
-- [ ] 14. Swagger docs and a global error handler (consistent error format, Prisma errors mapped to HTTP)
 - [ ] 15. Docker Compose, seed data, end-to-end tests against a real database, CI
 
 **After the plan**
