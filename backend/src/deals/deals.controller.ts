@@ -56,7 +56,7 @@ export class DealsController {
       'A deal the caller may not see (missing, or its client is archived or not assigned to them) is reported as 404 with the same body as a missing one.',
   })
   @ApiOkResponse({ type: DealResponseDto })
-  @ApiErrors(404)
+  @ApiErrors(400, 404)
   async findOne(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,

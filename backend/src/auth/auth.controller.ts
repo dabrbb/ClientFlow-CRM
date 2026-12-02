@@ -61,7 +61,12 @@ export class AuthController {
       'Takes the ACCESS token in the Authorization header and ends the refresh session: the ' +
       'stored refresh token stops working. The access token itself stays valid until it expires.',
   })
-  @ApiOkResponse({ description: 'Always true', schema: { type: 'boolean', example: true } })
+  // The handler returns the boolean true, which Express sends as the text "true" (text/html),
+  // not as a JSON body.
+  @ApiOkResponse({
+    description: 'The text "true"',
+    content: { 'text/html': { schema: { type: 'string', example: 'true' } } },
+  })
   @ApiErrors(401)
   async logout(@CurrentUser() user: JwtPayload): Promise<boolean> {
     return this.authService.logout(user.sub);
@@ -80,6 +85,7 @@ export class AuthController {
   @ApiOkResponse({ type: AuthTokensResponseDto })
   @ApiError(401, 'Missing, invalid or expired refresh token')
   @ApiError(403, 'The refresh token is not the current one, or the user is signed out')
+  @ApiError(404, 'The user of the token no longer exists')
   async refreshTokens(@CurrentRefreshUser() user: JwtRefreshPayload): Promise<Tokens> {
     return this.authService.refreshTokens(user.sub, user.refreshToken);
   }

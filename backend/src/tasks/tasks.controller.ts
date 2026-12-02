@@ -73,7 +73,7 @@ export class TasksController {
       "A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
   })
   @ApiOkResponse({ type: TaskResponseDto })
-  @ApiErrors(404)
+  @ApiErrors(400, 404)
   async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
     return this.tasksService.getTaskById(id, user);
   }

@@ -60,7 +60,7 @@ export class NotesController {
       'Newest first. A deal the caller may not see (missing, or its client is archived or not assigned to them) is reported as 404 with the same body as a missing one.',
   })
   @ApiOkResponse({ type: [NoteResponseDto] })
-  @ApiErrors(404)
+  @ApiErrors(400, 404)
   async findByDeal(
     @Param('dealId', ParseIntPipe) dealId: number,
     @CurrentUser() user: JwtPayload,
@@ -98,6 +98,7 @@ export class NotesController {
       'and order as editing.',
   })
   @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiError(400)
   @ApiError(403, 'The caller is neither the author nor an admin')
   @ApiError(404, 'The note does not exist, or the caller may not see its deal')
   async remove(

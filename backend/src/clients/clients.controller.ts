@@ -111,7 +111,7 @@ export class ClientsController {
       'A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one. Use the pool endpoint for pool clients.',
   })
   @ApiOkResponse({ type: ClientResponseDto })
-  @ApiErrors(404)
+  @ApiErrors(400, 404)
   async findOne(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -166,6 +166,7 @@ export class ClientsController {
       'back with a restore. Open tasks do not block archiving.',
   })
   @ApiNoContentResponse({ description: 'Archived' })
+  @ApiError(400)
   @ApiError(403)
   @ApiError(404, 'The client does not exist or is already archived')
   async archive(@Param('id', ParseIntPipe) id: number): Promise<void> {
@@ -181,6 +182,7 @@ export class ClientsController {
     description: 'The same managers, deals, tasks and notes are visible again.',
   })
   @ApiCreatedResponse({ type: ClientResponseDto })
+  @ApiError(400)
   @ApiError(403)
   @ApiError(404, 'The client does not exist')
   @ApiError(409, 'The client is not archived')
@@ -200,6 +202,7 @@ export class ClientsController {
       'the other gets 409.',
   })
   @ApiCreatedResponse({ type: ClientResponseDto })
+  @ApiError(400)
   @ApiError(404, 'The client does not exist or is archived')
   @ApiError(409, 'The client is already assigned to a manager')
   async claim(
@@ -216,7 +219,7 @@ export class ClientsController {
       'A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one.',
   })
   @ApiOkResponse({ type: [ClientManagerResponseDto] })
-  @ApiErrors(404)
+  @ApiErrors(400, 404)
   async findManagers(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -254,6 +257,7 @@ export class ClientsController {
       'manager goes, the client returns to the pool.',
   })
   @ApiNoContentResponse({ description: 'Removed' })
+  @ApiError(400)
   @ApiError(404, 'The client is not visible to the caller, or the user is not assigned to it')
   @ApiError(
     409,
