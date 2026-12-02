@@ -11,7 +11,8 @@ import {
 import { IsExpectedCloseDate } from './expected-close-date.decorator';
 
 export class UpdateDealDto {
-  @IsOptional()
+  // The title column is required, so null is a 400 (IsOptional would let it through).
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
   title?: string;

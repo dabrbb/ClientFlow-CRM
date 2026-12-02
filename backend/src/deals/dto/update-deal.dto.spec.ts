@@ -95,3 +95,17 @@ describe('UpdateDealDto stage', () => {
     await expect(parse({ value: null })).resolves.toHaveProperty('value', null);
   });
 });
+
+describe('UpdateDealDto title', () => {
+  it('stays undefined when not sent, and an empty object is accepted by the DTO', async () => {
+    await expect(parse({})).resolves.toHaveProperty('title', undefined);
+  });
+
+  it('rejects null: the title column is required', async () => {
+    await expect(parse({ title: null })).rejects.toMatchObject(rejectedFor);
+  });
+
+  it.each<unknown>(['', 'A', 5, true, [], {}])('rejects %j', async (title) => {
+    await expect(parse({ title })).rejects.toMatchObject(rejectedFor);
+  });
+});

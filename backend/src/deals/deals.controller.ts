@@ -8,6 +8,7 @@ import { CreateDealDto } from './dto/create-deal.dto';
 import { DealResponseDto } from './dto/deal-response.dto';
 import { LogActivity } from 'src/activity/log-activity.decorator';
 import { dealCreated, dealUpdated } from 'src/activity/activity-mappers';
+import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
 
 @Controller('deals')
 @UseGuards(JwtAuthGuard)
@@ -40,7 +41,7 @@ export class DealsController {
   @LogActivity(dealUpdated)
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateDealDto,
+    @Body(NonEmptyBodyPipe) dto: UpdateDealDto,
     @CurrentUser() user: JwtPayload,
   ) {
     return this.dealsService.updateDeal(id, dto, user);

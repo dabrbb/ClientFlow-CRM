@@ -11,7 +11,9 @@ import {
 } from 'class-validator';
 
 export class UpdateTaskDto {
-  @IsOptional()
+  // title and status are required columns, so null is a 400 for them; description and dueDate
+  // are nullable, so null (clear the value) stays allowed.
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
   title?: string;
@@ -21,7 +23,7 @@ export class UpdateTaskDto {
   @Length(2, 1000)
   description?: string | null;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsEnum(TaskStatus)
   status?: TaskStatus;
 

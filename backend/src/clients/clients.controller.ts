@@ -37,6 +37,7 @@ import {
   managerAdded,
   managerRemoved,
 } from 'src/activity/activity-mappers';
+import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
 
 @Controller('clients')
 @UseGuards(JwtAuthGuard)
@@ -83,7 +84,7 @@ export class ClientsController {
   @LogActivity(clientUpdated)
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateClientDto,
+    @Body(NonEmptyBodyPipe) dto: UpdateClientDto,
     @CurrentUser() user: JwtPayload,
   ) {
     return this.clientsService.updateClient(id, dto, user);

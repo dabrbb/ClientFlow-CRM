@@ -20,6 +20,7 @@ import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { TaskResponseDto } from './dto/task-response.dto';
 import { LogActivity } from 'src/activity/log-activity.decorator';
 import { taskCreated, taskStatusChanged, taskUpdated } from 'src/activity/activity-mappers';
+import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
 
 @Controller('tasks')
 @UseGuards(JwtAuthGuard)
@@ -46,7 +47,7 @@ export class TasksController {
   @LogActivity(taskUpdated)
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateTaskDto,
+    @Body(NonEmptyBodyPipe) dto: UpdateTaskDto,
     @CurrentUser() user: JwtPayload,
   ) {
     return this.tasksService.updateTask(id, dto, user);

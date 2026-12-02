@@ -1,7 +1,9 @@
-import { IsEmail, IsOptional, IsString, Length } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 
 export class UpdateClientDto {
-  @IsOptional()
+  // ValidateIf instead of IsOptional: the name column is required, so null must be a 400.
+  // email and phone are nullable columns, so null (clear the value) stays allowed for them.
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
   name?: string;
