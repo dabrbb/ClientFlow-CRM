@@ -6,6 +6,9 @@ import { setupSwagger } from 'src/swagger/setup-swagger';
 async function start() {
   const app = await NestFactory.create(AppModule);
 
+  // Run onModuleDestroy hooks (PrismaService disconnects) on SIGTERM/SIGINT, e.g. `docker stop`.
+  app.enableShutdownHooks();
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
