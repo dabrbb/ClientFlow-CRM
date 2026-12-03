@@ -15,10 +15,12 @@ function code(file: string): string {
 }
 
 describe('seed source files', () => {
-  it('finds the five seed files (so this guard cannot pass on an empty list)', () => {
+  it('finds the seven seed files (so this guard cannot pass on an empty list)', () => {
     expect(sourceFiles.sort()).toEqual([
       'seed-admin.ts',
       'seed-config.ts',
+      'seed-demo-plan.ts',
+      'seed-demo.ts',
       'seed-logging.ts',
       'seed-runner.ts',
       'seed.ts',
@@ -71,5 +73,59 @@ describe('seed source files', () => {
         creates: false,
       });
     }
+  });
+});
+
+describe('the demo data files', () => {
+  const demoFiles = sourceFiles.filter((file) => file.startsWith('seed-demo'));
+
+  it('are found (the guard below cannot pass on an empty list)', () => {
+    expect(demoFiles.sort()).toEqual(['seed-demo-plan.ts', 'seed-demo.ts']);
+  });
+
+  it('never write to the user table: users are only read', () => {
+    for (const file of demoFiles) {
+      expect({
+        file,
+        writes:
+          /\buser\s*\.\s*(create|createMany|update|updateMany|upsert|delete|deleteMany)\b/.test(
+            code(file),
+          ),
+      }).toEqual({ file, writes: false });
+    }
+  });
+
+  it('never write through any other model than client and task', () => {
+    for (const file of demoFiles) {
+      const models = [...code(file).matchAll(/\bprisma\s*\.\s*(\w+)\s*\./g)].map(
+        (match) => match[1],
+      );
+
+      for (const model of models) {
+        expect({ file, model, allowed: ['user', 'client', 'task'].includes(model) }).toEqual({
+          file,
+          model,
+          allowed: true,
+        });
+      }
+    }
+  });
+
+  it('repeat the production check at the top of seedDemo, before anything is read or written', () => {
+    const text = code('seed-demo.ts');
+    const body = text.slice(text.indexOf('export async function seedDemo('));
+    const check = body.indexOf('isProductionEnv(options.nodeEnv)');
+    const firstUse = body.search(/findAdminId\(|prisma\./);
+
+    expect(check).toBeGreaterThan(-1);
+    expect(firstUse).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(firstUse);
+  });
+
+  it('are started by the runner only when SEED_DEMO is on, with the real NODE_ENV', () => {
+    const runner = code('seed-runner.ts');
+
+    expect(runner).toMatch(/if \(config\.demo\) \{[\s\S]*seedDemo\(connection\.prisma,/);
+    expect(runner).toMatch(/nodeEnv: env\.NODE_ENV/);
   });
 });

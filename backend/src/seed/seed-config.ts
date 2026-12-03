@@ -14,7 +14,7 @@ export interface SeedAdminConfig {
 
 export interface SeedConfig {
   admin: SeedAdminConfig;
-  // Only parsed and guarded for now: the demo data itself is not implemented yet.
+  // Demo data on top of the admin. Never allowed in production (see parseSeedConfig).
   demo: boolean;
 }
 

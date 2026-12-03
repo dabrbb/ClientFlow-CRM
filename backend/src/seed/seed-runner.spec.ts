@@ -1,6 +1,6 @@
-import { Role } from '@prisma/client';
-import { SeedPrisma } from './seed-admin';
+import { Prisma, Role } from '@prisma/client';
 import { SeedEnv } from './seed-config';
+import { DEMO_CLIENT_EMAILS } from './seed-demo-plan';
 import { runSeed, SeedConnection, SeedDeps } from './seed-runner';
 
 const DB_PASSWORD = 'db-p4ss-should-never-leak';
@@ -18,8 +18,17 @@ function validEnv(overrides: SeedEnv = {}): SeedEnv {
 }
 
 describe('runSeed', () => {
-  const findUnique = jest.fn<Promise<{ role: Role } | null>, [unknown]>();
+  type RoleRow = { id: number; role: Role };
+
+  const findUnique = jest.fn<Promise<RoleRow | null>, [unknown]>();
   const create = jest.fn<Promise<unknown>, [unknown]>();
+  // Only used when SEED_DEMO=true: the demo's reads and creates.
+  const findFirst = jest.fn<Promise<{ id: number } | null>, [unknown]>();
+  const findMany = jest.fn<Promise<{ id: number }[]>, [unknown]>();
+  const clientFindMany = jest.fn<Promise<{ email: string }[]>, [unknown]>();
+  const clientCreate = jest.fn<Promise<unknown>, [Prisma.ClientCreateArgs]>();
+  const taskFindFirst = jest.fn<Promise<{ id: number } | null>, [unknown]>();
+  const taskCreate = jest.fn<Promise<unknown>, [unknown]>();
   const close = jest.fn<Promise<void>, []>();
   const connect = jest.fn<SeedConnection, [string]>();
   const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
@@ -34,8 +43,18 @@ describe('runSeed', () => {
     findUnique.mockResolvedValue(null);
     create.mockResolvedValue({ id: 1 });
     close.mockResolvedValue(undefined);
+    findFirst.mockResolvedValue(null);
+    findMany.mockResolvedValue([]);
+    clientFindMany.mockResolvedValue([]);
+    clientCreate.mockResolvedValue({ id: 1 });
+    taskFindFirst.mockResolvedValue(null);
+    taskCreate.mockResolvedValue({ id: 1 });
     connect.mockReturnValue({
-      prisma: { user: { findUnique, create } } as unknown as SeedPrisma,
+      prisma: {
+        user: { findUnique, create, findFirst, findMany },
+        client: { findMany: clientFindMany, create: clientCreate },
+        task: { findFirst: taskFindFirst, create: taskCreate },
+      } as unknown as SeedConnection['prisma'],
       close,
     });
   });
@@ -85,7 +104,7 @@ describe('runSeed', () => {
     });
 
     it('exits 0 and writes nothing when the user already exists', async () => {
-      findUnique.mockResolvedValue({ role: Role.MANAGER });
+      findUnique.mockResolvedValue({ id: 7, role: Role.MANAGER });
 
       const code = await runSeed(validEnv(), deps);
 
@@ -108,12 +127,13 @@ describe('runSeed', () => {
       expect(log.warn).not.toHaveBeenCalled();
     });
 
-    it('says that demo data is not implemented when SEED_DEMO=true outside production', async () => {
-      const code = await runSeed(validEnv({ SEED_DEMO: 'true' }), deps);
+    it('does not touch the demo at all unless SEED_DEMO=true', async () => {
+      await runSeed(validEnv(), deps);
 
-      expect(code).toBe(0);
-      expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('not implemented yet'));
-      expect(create).toHaveBeenCalledTimes(1);
+      expect(clientFindMany).not.toHaveBeenCalled();
+      expect(clientCreate).not.toHaveBeenCalled();
+      expect(taskCreate).not.toHaveBeenCalled();
+      expect(findMany).not.toHaveBeenCalled();
     });
 
     it('logs the target as host:port/database and no credentials', async () => {
@@ -123,6 +143,106 @@ describe('runSeed', () => {
       expect(allLogs()).not.toContain(DB_PASSWORD);
       expect(allLogs()).not.toContain(ADMIN_PASSWORD);
       expect(allLogs()).not.toContain('postgresql://');
+    });
+  });
+
+  describe('SEED_DEMO=true outside production', () => {
+    // The admin does not exist yet, so ensureAdmin creates it; afterwards the demo finds it.
+    function adminExistsAfterCreation() {
+      let created = false;
+      create.mockImplementation(() => {
+        created = true;
+
+        return Promise.resolve({ id: 1 });
+      });
+      findUnique.mockImplementation(() =>
+        Promise.resolve(created ? { id: 1, role: Role.ADMIN } : null),
+      );
+    }
+
+    beforeEach(() => {
+      adminExistsAfterCreation();
+    });
+
+    it('creates the admin first, then the demo, and exits 0', async () => {
+      findMany.mockResolvedValue([{ id: 2 }, { id: 3 }, { id: 4 }]);
+
+      const code = await runSeed(validEnv({ SEED_DEMO: 'true' }), deps);
+
+      expect(code).toBe(0);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(clientCreate).toHaveBeenCalledTimes(8);
+      expect(taskCreate).toHaveBeenCalledTimes(5);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(log.info).toHaveBeenCalledWith('Demo data: 3 manager(s) used');
+      expect(log.info).toHaveBeenCalledWith(
+        expect.stringContaining('Demo clients: 8 created, 0 already present'),
+      );
+      expect(log.info).toHaveBeenCalledWith(
+        'Demo records created: 11 deals, 6 deal tasks, 8 notes, 6 manager links',
+      );
+      expect(log.info).toHaveBeenCalledWith('Demo personal tasks: 5 created, 0 already present');
+      expect(log.warn).not.toHaveBeenCalled();
+    });
+
+    it('warns that the demo is reduced when there are no managers', async () => {
+      const code = await runSeed(validEnv({ SEED_DEMO: 'true' }), deps);
+
+      expect(code).toBe(0);
+      expect(clientCreate).toHaveBeenCalledTimes(8);
+      expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('no MANAGER users found'));
+      expect(log.info).toHaveBeenCalledWith(
+        'Demo records created: 11 deals, 0 deal tasks, 7 notes, 0 manager links',
+      );
+    });
+
+    it('is a no-op when every demo client is already there', async () => {
+      clientFindMany.mockResolvedValue(DEMO_CLIENT_EMAILS.map((email) => ({ email })));
+      taskFindFirst.mockResolvedValue({ id: 5 });
+
+      const code = await runSeed(validEnv({ SEED_DEMO: 'true' }), deps);
+
+      expect(code).toBe(0);
+      expect(clientCreate).not.toHaveBeenCalled();
+      expect(taskCreate).not.toHaveBeenCalled();
+      expect(log.info).toHaveBeenCalledWith(
+        expect.stringContaining('Demo clients: 0 created, 8 already present'),
+      );
+    });
+
+    it('a demo failure exits 1, still closes the connection and keeps the created admin', async () => {
+      clientCreate.mockRejectedValue(new Error('disk full'));
+
+      const code = await runSeed(validEnv({ SEED_DEMO: 'true' }), deps);
+
+      expect(code).toBe(1);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(log.error).toHaveBeenCalledWith('Seed failed: disk full');
+    });
+
+    it('stops with a clear error when the demo has no admin to use', async () => {
+      // The configured e-mail belongs to a MANAGER and no other admin exists.
+      create.mockReset();
+      findUnique.mockReset();
+      findUnique.mockResolvedValue({ id: 9, role: Role.MANAGER });
+      findFirst.mockResolvedValue(null);
+
+      const code = await runSeed(validEnv({ SEED_DEMO: 'true' }), deps);
+
+      expect(code).toBe(1);
+      expect(create).not.toHaveBeenCalled();
+      expect(clientCreate).not.toHaveBeenCalled();
+      expect(log.error).toHaveBeenCalledWith(expect.stringContaining('needs an ADMIN user'));
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it('redacts credentials from a demo failure message', async () => {
+      clientCreate.mockRejectedValue(new Error(`failed on ${DATABASE_URL}`));
+
+      await runSeed(validEnv({ SEED_DEMO: 'true' }), deps);
+
+      expect(allLogs()).not.toContain(DB_PASSWORD);
     });
   });
 
