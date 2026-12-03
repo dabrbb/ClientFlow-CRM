@@ -1,1 +1,6 @@
 CLAUDE.md
+
+# Real environment files for docker compose (the template is .env.example)
+.env
+.env.*
+!.env.example
