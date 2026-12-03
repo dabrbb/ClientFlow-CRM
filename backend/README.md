@@ -2,7 +2,7 @@
 
 A REST API for a small-team CRM: clients, deals and tasks, with JWT authentication, roles and per-client access. Built with **NestJS 11**, **Prisma 6** and **PostgreSQL**, documented with Swagger/OpenAPI. There is no frontend in this repository.
 
-The project overview, the architecture diagram and the roadmap are in the [root README](../README.md). This file covers what the backend does and how to run it.
+The project overview, the architecture diagram, the roadmap and the **Docker Compose** setup are in the [root README](../README.md). This file covers what the backend does, how to run it without Docker, the seed and the commands.
 
 ## What it does
 
@@ -121,6 +121,8 @@ npx prisma migrate deploy       # applies pending migrations, never resets the d
 npm run start:dev               # http://localhost:3000, docs at /api/docs
 ```
 
+This page describes the run **without Docker** and reads `backend/.env`. The Docker Compose setup has its own `.env` in the repository root (see the [root README](../README.md#run-with-docker)); the two files are independent.
+
 ### Environment variables
 
 Read from `backend/.env` (copy `.env.example`) and validated at startup: the app refuses to boot if a value is missing or malformed.
@@ -137,7 +139,188 @@ Read from `backend/.env` (copy `.env.example`) and validated at startup: the app
 
 ### The first admin
 
-There is no API to make someone an admin. Register, promote the user in the database (`UPDATE "User" SET role = 'ADMIN' WHERE email = '...'`) and log in again, because the role is stored in the token.
+There is no API to make someone an admin: create the first one with the [seed](#seed). (A manual alternative is to register, promote the user in the database with `UPDATE "User" SET role = 'ADMIN' WHERE email = '...'` and log in again, because the role is stored in the token.)
+
+## Seed
+
+The seed is a command that fills an **already migrated** database. It does two things, both safe to repeat:
+
+1. **The first admin.** There is no API to make someone an admin, so the seed creates one (always, when it runs).
+2. **Demo data (optional).** Sample clients with deals, tasks and notes, only with `SEED_DEMO=true`.
+
+It never deletes or updates anything, never touches the activity log and never creates users other than the admin.
+
+### Variables
+
+The seed reads its variables from the process environment. They are **not** part of `.env.example` or `docker-compose.yml` on purpose: the admin credentials must not sit in a file that is easy to commit.
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `SEED_ADMIN_EMAIL` | yes | A valid e-mail address |
+| `SEED_ADMIN_PASSWORD` | yes | 8 characters or more, not blank, at most 72 bytes (the bcrypt limit). It is required even when the admin already exists, but is then ignored |
+| `SEED_ADMIN_NAME` | no | 2-50 characters, default `Administrator` |
+| `SEED_DEMO` | no | `true` or `false` (default `false`). Any other value is an error, so a typo such as `TRUE` cannot silently skip a check |
+| `SEED_ALLOW_PRODUCTION_ADMIN` | no | `true` or `false` (default `false`). Lets the seed create **only the admin** in production |
+| `NODE_ENV` | no | Decides what is allowed, see below |
+| `DATABASE_URL` | yes | Set by Docker Compose inside the containers; locally it comes from `backend/.env` |
+
+### Production rules
+
+The seed fails closed: only `NODE_ENV=development` and `NODE_ENV=test` count as non-production. **An unset, empty or unknown value counts as production.** (The application itself treats an unset value as development; the seed is stricter.)
+
+| `NODE_ENV` | `SEED_DEMO` | `SEED_ALLOW_PRODUCTION_ADMIN` | Result |
+|---|---|---|---|
+| `development` or `test` | any | not needed | Creates the admin, and the demo data when `SEED_DEMO=true` |
+| anything else | `false` | not `true` | Refuses (exit code 1), opens no database connection |
+| anything else | `false` | `true` | Creates **only the admin** |
+| anything else | `true` | any | Refuses. Demo data is **never** created in production |
+
+Every refusal prints a message and exits with code 1 before anything is written.
+
+### How to run it
+
+**With Docker Compose** (from the repository root; the database must be running, see the [root README](../README.md#run-with-docker)). The Compose default is `NODE_ENV=production`, so pass `NODE_ENV=development` for the seed (or `SEED_ALLOW_PRODUCTION_ADMIN=true` to create only the admin):
+
+```bash
+# bash / Git Bash
+export SEED_ADMIN_EMAIL=admin@example.com
+read -rs SEED_ADMIN_PASSWORD && export SEED_ADMIN_PASSWORD
+docker compose run --rm --no-deps -e NODE_ENV=development -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD api node dist/seed/seed.js
+```
+
+```powershell
+# PowerShell
+$env:SEED_ADMIN_EMAIL = 'admin@example.com'
+$env:SEED_ADMIN_PASSWORD = '<choose a password>'
+docker compose run --rm --no-deps -e NODE_ENV=development -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD api node dist/seed/seed.js
+Remove-Item Env:SEED_ADMIN_PASSWORD
+```
+
+Add `-e SEED_DEMO=true` for the demo data. `-e NAME` without a value copies the value from your shell, so the password stays out of the command line. The variables of the root `.env` are not passed to this container unless the `api` service lists them, so the `SEED_*` ones must be passed with `-e` as above.
+
+**Without Docker** (from `backend/`): build once, then run. The seed is compiled with the project, so `npm run seed` needs `dist/`:
+
+```bash
+npm run build
+npm run seed            # with the SEED_* variables set in your shell
+```
+
+Here `@prisma/client` loads `backend/.env` into the environment, so `DATABASE_URL` and `NODE_ENV` come from that file unless your shell sets them. A `backend/.env` with `NODE_ENV=production` makes the seed refuse.
+
+The log shows what happened, for example `Admin admin@example.com: created` or `already exists (role ADMIN), left unchanged`. Passwords and the database URL are never printed.
+
+### Idempotency
+
+- **The admin.** If a user with `SEED_ADMIN_EMAIL` already exists, **nothing about that user is changed** (not the password, the name or the role), whatever role the user has. Two parallel first runs are handled: the one that loses the race to the unique e-mail index reports that the user exists.
+- **The demo data**, see below: a demo client that is already there is skipped completely.
+
+### Demo data
+
+**Before you run it:** the demo needs the admin (the seed creates it) and uses the **managers that already exist**. It does not create users. For the full demo, register the managers first, then run the seed with `SEED_DEMO=true`:
+
+1. Start the stack and create the admin (the commands above).
+2. Register one to three managers with `POST /auth/register` (new users are managers). Swagger needs `NODE_ENV=development` for the API, see the [root README](../README.md#swagger).
+3. Run the seed again with `-e SEED_DEMO=true`.
+
+**What is created.** 8 clients, 11 deals in every stage, tasks and notes, all created by the admin, with dates relative to the moment you run it:
+
+- **Managed clients:** Brightwave Studio, Northwind Logistics, Cedar & Pine Furniture and Harbor Light Hotel (shared by two managers when there are two or more).
+- **Pool clients** (nobody is assigned): Lumen Dental Clinic, Greenfield Farms Co-op and Atlas Fitness Group.
+- **Archived client:** Oldtown Print Shop (archived 10 days ago). It is **not** a pool client: an archived client is invisible to everyone until an admin restores it.
+
+The seed uses the **first three managers** (by id) and spreads the managed clients between them. The admin is never added to a client's managers, deal tasks go only to managers of that client, and notes are written by a manager of the client (by the admin when there is no manager, never on the archived client), so everything respects the real access rules.
+
+| Managers found | Active clients in the pool | Manager links | Deals | Tasks with a deal | Notes | Personal tasks (no deal) |
+|---|---|---|---|---|---|---|
+| 0 | 7 | 0 | 11 | 0 | 7 | 2 (admin) |
+| 1 | 3 | 5 | 11 | 6 | 8 | 3 |
+| 2 | 3 | 6 | 11 | 6 | 8 | 4 |
+| 3 or more | 3 | 6 | 11 | 6 | 8 | 5 |
+
+With **no managers** the seed does not fail: it warns, leaves the four clients that would be managed in the pool (7 active clients in the pool, plus the archived one) and leaves out the tasks with a deal, because a task with a deal may only go to a manager of that client. Personal tasks are one set for the admin and one task for each manager used. Some tasks are due today (12:00 UTC of the day you run the seed: one admin task, and one task with a deal when managers exist) so the dashboard has something to show.
+
+The seed creates **no users** and **no activity log entries**: `GET /activity` stays empty until someone changes data through the API.
+
+### Reruns
+
+The marker of a demo client is its **e-mail address** (all end in `.example.com`, the list is in the cleanup script below).
+
+- A client whose marker e-mail already exists, **archived or not**, is skipped **together with all its deals, tasks and notes**. Nothing is updated, restored or repaired.
+- Each client is written in one step, so a failed run never leaves half a client.
+- The personal tasks are checked separately, by assignee and title: a rerun adds the ones that are missing.
+- The log reports how many clients were created and how many were already present.
+
+### Removing the demo data by hand
+
+The seed has no cleanup on purpose. To remove the demo data, save this script as `cleanup-demo.sql`. It deletes the demo clients with everything attached to them (managers, deals, tasks, notes) and the five personal demo tasks, in one transaction. Users and everything that is not demo data stay.
+
+```sql
+BEGIN;
+
+-- The demo clients, found by their marker e-mails (the exact list from the seed).
+CREATE TEMP TABLE demo_clients ON COMMIT DROP AS
+SELECT id FROM "Client"
+WHERE email IN (
+  'contact@brightwave.example.com',
+  'ops@northwind-logistics.example.com',
+  'hello@cedarpine.example.com',
+  'reservations@harborlight.example.com',
+  'info@oldtown-print.example.com',
+  'frontdesk@lumen-dental.example.com',
+  'office@greenfield-coop.example.com',
+  'team@atlasfitness.example.com'
+);
+
+-- Children first: a deal cannot be deleted while it has notes, and deleting a deal would
+-- detach its tasks instead of removing them.
+DELETE FROM "Note" WHERE "dealId" IN (SELECT id FROM "Deal" WHERE "clientId" IN (SELECT id FROM demo_clients));
+DELETE FROM "Task" WHERE "dealId" IN (SELECT id FROM "Deal" WHERE "clientId" IN (SELECT id FROM demo_clients));
+DELETE FROM "Deal" WHERE "clientId" IN (SELECT id FROM demo_clients);
+-- The ClientManager rows go with their client (ON DELETE CASCADE).
+DELETE FROM "Client" WHERE id IN (SELECT id FROM demo_clients);
+
+-- The personal tasks (no deal) are recognised by their titles only.
+DELETE FROM "Task"
+WHERE "dealId" IS NULL
+  AND title IN (
+    'Review the weekly pipeline',
+    'Archive the old lead spreadsheet',
+    'Prepare the weekly sales summary',
+    'Follow up on the open quotes',
+    'Review the new lead list'
+  );
+
+COMMIT;
+```
+
+Run it in the database container (from the repository root):
+
+```bash
+# bash / Git Bash
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < cleanup-demo.sql
+```
+
+```powershell
+# PowerShell
+Get-Content cleanup-demo.sql | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Each `DELETE` prints how many rows it removed. **To preview without deleting anything**, change the last line from `COMMIT;` to `ROLLBACK;` and run it: the counts are shown and nothing is saved.
+
+Things to know before you run it:
+- Everything attached to a demo client goes with it, including deals, tasks and notes that people added to it later.
+- Records of other clients are not touched. The only match by title is the five personal tasks: one of them is deleted whoever owns it, if its title is one of the five above.
+- The activity log is not touched: entries about demo clients stay (they hold ids without a foreign key).
+- Afterwards a rerun of the seed creates the demo again.
+
+### Known limitations
+
+- **Parallel runs.** Two demo runs started at the same moment can both create the clients: the client table has no unique e-mail, and the seed takes no lock. The demo is a manual one-off command; do not run it twice at once.
+- **A client's kit is skipped as a whole.** If a demo client exists, its deals, tasks, notes and manager links are not added, repaired or changed, even if they are missing. A client you create by hand with a marker e-mail makes the seed skip that client.
+- **Running the demo without managers** gives the simplified set from the table above, and managers registered later are **not** added to the existing clients by a rerun. To get the full demo, remove the demo data (script above) and run the seed again after the managers exist.
+- **Dates depend on the launch day.** The clients' ages, the deal dates and the task due **today** are computed from the moment the seed runs. The "today" task is due that day only and is not refreshed by a rerun.
+- **Personal tasks of managers** are matched by assignee and title: a manager registered after the first run gets their personal task on a rerun, even though the clients are skipped.
+- **Verification.** The layouts for exactly 1 and 2 managers are covered by unit tests; the live checks against a real database ran with 0 and 3 managers.
 
 ## Commands
 
@@ -147,6 +330,7 @@ npm run start          # dev server without watch
 npm run start:debug    # dev server with the debugger and watch
 npm run build          # compile to dist/
 npm run start:prod     # run the compiled build (node dist/main)
+npm run seed           # create the first admin / demo data from dist/ (build first, see Seed)
 npm test               # the whole suite
 npm run test:watch     # tests in watch mode
 npm run test:cov       # with coverage (written to coverage/)
@@ -165,7 +349,7 @@ The suite runs with `npm test` (single file: `npm test -- src/auth/auth.service.
 
 Always go through `npm test`: several dependencies are ESM-only and Jest needs Node's `--experimental-vm-modules` flag, which the script sets (Node prints an `ExperimentalWarning` for it; it is harmless). Date-dependent code should be checked under several time zones, for example `TZ=Asia/Tokyo npm test` (bash syntax).
 
-The e2e script (`npm run test:e2e`) does not work yet: it still contains the starter test and is planned for the Docker stage, together with tests against a real database.
+The e2e script (`npm run test:e2e`) does not work yet: it still contains the starter test. End-to-end tests against a real database are postponed to a separate task.
 
 ### Notes
 

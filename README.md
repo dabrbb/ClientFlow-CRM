@@ -2,7 +2,7 @@
 
 A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log. The API is documented with Swagger/OpenAPI and reports every error in one format.
 
-> 🚧 **Work in progress.** Stages 1-14 of the plan are done: the backend is complete, documented and covered by tests. What is left is stage 15: Docker, seed data and end-to-end tests against a real database; see the [roadmap](#roadmap).
+> **Status.** All 15 stages of the plan are done: the backend is complete, documented, covered by tests and runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data. End-to-end tests against a real database and CI are postponed to separate tasks; see the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -12,6 +12,7 @@ A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT
 - **class-validator** / **class-transformer** for request validation
 - **Swagger / OpenAPI** (`@nestjs/swagger`) for the API documentation
 - **Jest** and **supertest** for tests, **ESLint** and **Prettier**
+- **Docker** and **Docker Compose**: PostgreSQL, one-shot migrations and the API with one command
 
 ## What works today
 
@@ -60,7 +61,7 @@ A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT
 **Quality**
 - Environment variables validated at startup: the app refuses to boot with a missing secret or a malformed duration
 - Global `ValidationPipe` with whitelisting: unknown fields are rejected with 400
-- **1478 tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database), checked under several time zones
+- **1688 tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database), checked under several time zones
 
 ## Error format
 
@@ -181,6 +182,121 @@ The full, always current description of every route (request and response schema
 
 ## Getting started
 
+There are two ways to run the project: with **Docker Compose** (the easiest: you need nothing but Docker) or with **Node.js and your own PostgreSQL** (see [Run without Docker](#run-without-docker)).
+
+### Run with Docker
+
+**Requirements**
+- Docker with Compose v2 (the `docker compose` command). Docker Desktop includes it on Windows and macOS. The setup was run and checked with Docker 29.7 and Compose 5.3 (Docker Desktop) on Windows 11 only; Linux and macOS are not verified.
+- Free host ports: **3000** for the API (configurable) and **5433** for PostgreSQL.
+- Node.js is **not** needed on the host: the images are built inside Docker.
+
+**1. Create the `.env` file.** Compose reads it from the repository root. The template has placeholders, not real secrets:
+
+```bash
+cp .env.example .env              # PowerShell: Copy-Item .env.example .env
+```
+
+Open `.env` and replace **every** placeholder:
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | yes | none | Database user, password and name. Compose refuses to start without them. Use letters and digits in the password: it is placed inside a URL |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | yes | none | At least 16 characters each. Use long random strings, and two different ones |
+| `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES` | no | `15m`, `7d` | Token lifetimes: a number plus a unit |
+| `NODE_ENV` | no | `production` | `production` turns the Swagger docs off. Set `development` to try the API in the browser (see [Swagger](#swagger)) |
+| `API_PORT` | no | `3000` | Host port of the API (the container always listens on 3000) |
+
+`.env` is git-ignored: never commit it. The values for the database URL are assembled by Compose from the `POSTGRES_*` variables, so there is no `DATABASE_URL` to set here.
+
+**2. Build and start everything:**
+
+```bash
+docker compose up --build -d
+docker compose ps -a              # db: healthy, migrate: Exited (0), api: healthy
+```
+
+The first build takes a few minutes. When `api` is `healthy`, the API answers on `http://localhost:3000/` with `{"name":"ClientFlow CRM API","status":"ok","version":"1.0.0"}`. (In PowerShell `curl` is an alias of another command: use a browser or `curl.exe`.)
+
+**How the three containers work together**
+
+- **`db`** is PostgreSQL 17. Its data lives in a named volume (see [Data and the volume](#data-and-the-volume)). Its health check is `pg_isready`.
+- **`migrate`** is a one-shot container: it runs `prisma migrate deploy` (applies only the pending migrations, never resets the database) and exits. `Exited (0)` is the normal, successful state. It runs again on every `docker compose up`, which does nothing when no migration is pending.
+- **`api`** is the production build of the application. It starts only after `db` is healthy **and** `migrate` has finished successfully. Its health check calls `GET /`. No secret is baked into an image: everything comes from `.env` at start.
+- `docker compose stop` shuts the API down gracefully (it closes the database connections before exiting).
+
+**3. Create the first admin.** There is no API to make someone an admin, so the seed creates the first one. Set the admin's e-mail and password in your shell (they are **not** read from `.env`) and run the seed in a one-off container:
+
+```bash
+# bash / Git Bash
+export SEED_ADMIN_EMAIL=admin@example.com
+read -rs SEED_ADMIN_PASSWORD && export SEED_ADMIN_PASSWORD     # type the password; it is not echoed
+docker compose run --rm --no-deps -e NODE_ENV=development -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD api node dist/seed/seed.js
+```
+
+```powershell
+# PowerShell
+$env:SEED_ADMIN_EMAIL = 'admin@example.com'
+$env:SEED_ADMIN_PASSWORD = '<choose a password, 8 characters or more>'
+docker compose run --rm --no-deps -e NODE_ENV=development -e SEED_ADMIN_EMAIL -e SEED_ADMIN_PASSWORD api node dist/seed/seed.js
+Remove-Item Env:SEED_ADMIN_PASSWORD
+```
+
+`-e NAME` without a value takes the value from your shell, so the password never appears in the command line. `-e NODE_ENV=development` is needed because the seed refuses to run when `NODE_ENV` is `production`, which is the default of the Compose setup; the rules for production are in the [seed reference](backend/README.md#seed). The database container must be running (`docker compose up -d` first). Log in with `POST /auth/login` as that admin.
+
+**4. (Optional) Add demo data.** Register a few managers first (`POST /auth/register`, for example through [Swagger](#swagger)), then rerun the same command with `-e SEED_DEMO=true`. The demo creates 8 sample clients with deals, tasks and notes. The order of steps, what is created for 0 to 3 managers, how reruns behave and how to remove the demo data are described in the [seed reference](backend/README.md#seed).
+
+### Swagger
+
+With the API running and `NODE_ENV` not set to `production`:
+
+- Swagger UI: `http://localhost:3000/api/docs`
+- OpenAPI JSON: `http://localhost:3000/api/docs-json`
+
+In production mode both answer **404**. The `.env.example` template sets `NODE_ENV=production`, so with it the docs are off. For a local demo set `NODE_ENV=development` in `.env` and run `docker compose up -d`, which recreates the API container with the new value. To try protected routes, log in with `POST /auth/login`, copy the `accessToken` and press **Authorize**.
+
+### Ports
+
+| Service | Host | Container | Notes |
+|---|---|---|---|
+| API | `API_PORT` (default `3000`) | `3000` | If 3000 is taken, set `API_PORT=3100` in `.env` and run `docker compose up -d` |
+| PostgreSQL | `5433` | `5432` | Fixed in `docker-compose.yml`. From the host connect to `localhost:5433`; between containers the API uses `db:5432` |
+
+Docker publishes `5433` on **all** network interfaces, so anyone who can reach your machine can try to connect to the database (the password still protects it). On a shared network, change the mapping in `docker-compose.yml` to `'127.0.0.1:5433:5432'` or stop the stack when you do not need it.
+
+### Docker commands
+
+Run them from the repository root.
+
+| Task | Command |
+|---|---|
+| Build and start (in the background) | `docker compose up --build -d` |
+| Start again after a stop | `docker compose up -d` (or `docker compose start`) |
+| Status of all containers | `docker compose ps -a` |
+| Follow the API log | `docker compose logs -f api` |
+| Last 100 lines of a service | `docker compose logs --tail 100 db` |
+| Restart the API | `docker compose restart api` |
+| Stop, keep containers and data | `docker compose stop` |
+| Remove the containers, **keep the data** | `docker compose down` |
+| Remove the containers **and the data** | `docker compose down -v` (see the warning below) |
+| Rebuild after changing the code | `docker compose up --build -d` |
+
+### Data and the volume
+
+PostgreSQL keeps its data in the named volume `pgdata`; with the project name from `docker-compose.yml` its full name is `clientflow_pgdata`. The volume outlives the containers, so the data survives `stop`, `restart`, `down` and a rebuild.
+
+| Command | Containers | Database data |
+|---|---|---|
+| `docker compose stop` | stopped | kept |
+| `docker compose down` | removed | **kept** (the volume stays) |
+| `docker compose down -v` | removed | **deleted for good** (the volume is removed) |
+
+> **Warning:** `docker compose down -v` deletes the volume together with **every client, deal, task, note, user and log entry** in it. There is no undo. Use it only when you really want an empty database.
+
+The official PostgreSQL image applies `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` only when the data directory is empty, so changing them in `.env` later does not change an existing database: the API would fail to connect. To start over with new values you must remove the volume (`down -v`) and lose its data.
+
+### Run without Docker
+
 Requirements: a running PostgreSQL instance and Node.js. The project is developed and tested on Node.js 25; the ESM-only dependencies are loaded with `require()`, which needs a Node release with default `require(esm)` support (20.19+ or 22.12+). This lower bound is derived from the dependencies and Node's release notes; the project has **not** been run on those versions, and other versions are not verified either.
 
 ```bash
@@ -192,9 +308,9 @@ npx prisma migrate deploy     # applies pending migrations; the database from DA
 npm run start:dev             # http://localhost:3000
 ```
 
-Then open **http://localhost:3000/api/docs** for the interactive documentation.
+Then open **http://localhost:3000/api/docs** for the interactive documentation. This path uses `backend/.env`, a different file from the `.env` in the repository root, which only Docker Compose reads.
 
-There is no API to make someone an admin: register, promote the user in the database (`UPDATE "User" SET role = 'ADMIN' WHERE email = '...'`) and log in again, because the role is stored in the token.
+To create the first admin and the demo data without Docker, build the project and run the seed: see the [seed reference](backend/README.md#seed).
 
 Run the tests:
 
@@ -219,6 +335,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] 12. Activity log: who changed what and when
 - [x] 13. Soft delete: an admin archives and restores clients
 - [x] 14. Swagger docs and a global error handler (one error format, unique-constraint and not-found errors mapped to 409 and 404)
+- [x] 15. Docker Compose (PostgreSQL, migrations, API), graceful shutdown, a seed for the first admin and demo data, README
 
 **Implemented, closing the gaps**
 - [x] 5. Clients CRUD
@@ -229,8 +346,9 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] Access model: client pool, several managers per client, a manager sees only their own clients, deals and tasks, an admin sees everything
 - [x] `managerId` filter on `GET /clients`: only clients a given manager works on (it narrows what the caller can already see)
 
-**Next**
-- [ ] 15. Docker Compose, seed data, end-to-end tests against a real database, CI
+**Postponed (separate tasks)**
+- [ ] End-to-end tests against a real database
+- [ ] CI
 
 **After the plan**
 - [ ] Public demo deployment
