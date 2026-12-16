@@ -1,7 +1,7 @@
 // Reads and checks the build-time configuration once, so a missing or malformed value fails with a
 // clear message at startup instead of as a confusing network error later.
 
-function readApiUrl(raw: string | undefined): string {
+export function readApiUrl(raw: string | undefined): string {
   if (!raw || raw.trim() === '') {
     throw new Error('VITE_API_URL is not set. Copy frontend/.env.example to frontend/.env.');
   }
