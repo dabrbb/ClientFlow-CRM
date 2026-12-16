@@ -1,4 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { ClientsTabs } from '@/features/clients/ClientsTabs';
 import { ClientsToolbar } from '@/features/clients/ClientsToolbar';
 import { ClientsContent } from '@/features/clients/ClientsContent';
 import {
@@ -54,6 +55,8 @@ export function ClientsPage() {
 
   return (
     <div className="grid gap-6">
+      <ClientsTabs />
+
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">Clients</h2>

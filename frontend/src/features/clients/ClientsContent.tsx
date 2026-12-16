@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { ListCard } from '@/features/clients/ListCard';
 import { ClientsPagination } from '@/features/clients/ClientsPagination';
 import {
   ClientsTable,
@@ -7,7 +7,6 @@ import {
   type SortState,
 } from '@/features/clients/ClientsTable';
 import type { ClientSort, ClientsPage } from '@/lib/api/endpoints/clients';
-import { getErrorMessage } from '@/lib/api/errors';
 import type { ApiResource } from '@/lib/use-api-resource';
 import { cn } from '@/lib/utils';
 
@@ -39,78 +38,69 @@ export function ClientsContent({
   filtered?: boolean;
   onClear?: () => void;
 }) {
-  const { status, data, error, reload } = resource;
-  const refreshing = status === 'loading' && data !== null;
-
-  let body;
-  if (data !== null) {
-    if (data.data.length > 0) {
-      body = (
-        <>
-          <div className={cn('transition-opacity', refreshing && 'opacity-60')}>
-            <ClientsTable clients={data.data} sorting={sorting} onSort={onSort} />
-          </div>
-          <ClientsPagination meta={data.meta} page={page} loading={refreshing} onPage={onPage} />
-        </>
-      );
-    } else if (data.meta.total > 0) {
-      // Rows exist, but not on this page (an edited URL, or the list shrank).
-      body = (
-        <div className="grid gap-3 p-6">
-          <p className="text-sm">This page does not exist.</p>
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPage(Math.max(data.meta.pages, 1))}
-            >
-              Go to the last page
-            </Button>
-          </div>
-        </div>
-      );
-    } else if (filtered) {
-      body = (
-        <div className="grid gap-3 p-6">
-          <p className="text-sm text-muted-foreground">No clients match your search or filters.</p>
-          {onClear && (
-            <div>
-              <Button variant="outline" size="sm" onClick={onClear}>
-                Clear filters
-              </Button>
-            </div>
-          )}
-        </div>
-      );
-    } else {
-      body = (
-        <p className="p-6 text-sm text-muted-foreground">
-          {isAdmin ? EMPTY_MESSAGES.admin : EMPTY_MESSAGES.manager}
-        </p>
-      );
-    }
-  } else if (status === 'error') {
-    body = (
-      <div className="grid gap-3 p-6" role="alert">
-        <p className="text-sm text-destructive">{getErrorMessage(error)}</p>
-        <div>
-          <Button variant="outline" size="sm" onClick={reload}>
-            Try again
-          </Button>
-        </div>
-      </div>
-    );
-  } else {
-    body = (
-      <div role="status" aria-label="Loading clients">
-        <ClientsTableSkeleton />
-      </div>
-    );
-  }
+  const refreshing = resource.status === 'loading' && resource.data !== null;
 
   return (
-    <Card className="min-w-0 gap-0 py-0" aria-busy={status === 'loading'}>
-      {body}
-    </Card>
+    <ListCard
+      resource={resource}
+      loadingLabel="Loading clients"
+      skeleton={<ClientsTableSkeleton />}
+    >
+      {(data) => {
+        if (data.data.length > 0) {
+          return (
+            <>
+              <div className={cn('transition-opacity', refreshing && 'opacity-60')}>
+                <ClientsTable clients={data.data} sorting={sorting} onSort={onSort} />
+              </div>
+              <ClientsPagination
+                meta={data.meta}
+                page={page}
+                loading={refreshing}
+                onPage={onPage}
+              />
+            </>
+          );
+        }
+        if (data.meta.total > 0) {
+          // Rows exist, but not on this page (an edited URL, or the list shrank).
+          return (
+            <div className="grid gap-3 p-6">
+              <p className="text-sm">This page does not exist.</p>
+              <div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onPage(Math.max(data.meta.pages, 1))}
+                >
+                  Go to the last page
+                </Button>
+              </div>
+            </div>
+          );
+        }
+        if (filtered) {
+          return (
+            <div className="grid gap-3 p-6">
+              <p className="text-sm text-muted-foreground">
+                No clients match your search or filters.
+              </p>
+              {onClear && (
+                <div>
+                  <Button variant="outline" size="sm" onClick={onClear}>
+                    Clear filters
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        }
+        return (
+          <p className="p-6 text-sm text-muted-foreground">
+            {isAdmin ? EMPTY_MESSAGES.admin : EMPTY_MESSAGES.manager}
+          </p>
+        );
+      }}
+    </ListCard>
   );
 }

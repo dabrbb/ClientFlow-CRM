@@ -79,3 +79,27 @@ export function clientsPage(
     meta: { page: 1, limit, total, pages: Math.ceil(total / limit), ...meta },
   };
 }
+
+export function poolClient(
+  overrides: Partial<Schemas['PoolClientDto']> = {},
+): Schemas['PoolClientDto'] {
+  return {
+    id: 1,
+    name: 'Acme Ltd',
+    status: 'LEAD',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function poolPage(
+  clients: Schemas['PoolClientDto'][],
+  meta: Partial<Schemas['PageMetaDto']> = {},
+): Schemas['PoolResponseDto'] {
+  const limit = meta.limit ?? 10;
+  const total = meta.total ?? clients.length;
+  return {
+    data: clients,
+    meta: { page: 1, limit, total, pages: Math.ceil(total / limit), ...meta },
+  };
+}

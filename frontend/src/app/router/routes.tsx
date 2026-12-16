@@ -8,6 +8,11 @@ import {
 } from '@tanstack/react-router';
 import { AppLayout } from '@/app/layout/AppLayout';
 import {
+  POOL_PAGE_DEFAULTS,
+  validatePoolSearch,
+  type PoolPageParams,
+} from '@/features/clients/pool-query';
+import {
   CLIENTS_PAGE_DEFAULTS,
   validateClientsSearch,
   type ClientsPageParams,
@@ -17,6 +22,7 @@ import { authStore } from '@/lib/auth/auth';
 import { sanitizeRedirect, validateLoginSearch } from '@/lib/auth/safe-redirect';
 import { ActivityPage } from '@/pages/ActivityPage';
 import { ClientsPage } from '@/pages/ClientsPage';
+import { PoolPage } from '@/pages/PoolPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DealsPage } from '@/pages/DealsPage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -89,6 +95,16 @@ const clientsRoute = createRoute({
   search: { middlewares: [stripSearchParams(CLIENTS_PAGE_DEFAULTS)] },
   component: ClientsPage,
 });
+// A sibling of /clients with its own path, so /clients/123 is still an unknown URL (404).
+const poolRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'clients/pool',
+  // Only the page and its size: the API has no search, filter or sort for the pool.
+  validateSearch: (search: Partial<Record<keyof PoolPageParams, unknown>> & SearchSchemaInput) =>
+    validatePoolSearch(search),
+  search: { middlewares: [stripSearchParams(POOL_PAGE_DEFAULTS)] },
+  component: PoolPage,
+});
 const dealsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'deals',
@@ -124,6 +140,7 @@ export const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute,
     clientsRoute,
+    poolRoute,
     dealsRoute,
     tasksRoute,
     activityRoute,

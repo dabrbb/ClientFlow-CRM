@@ -62,18 +62,26 @@ function oneOf<T extends string>(raw: unknown, allowed: readonly T[]): T | undef
     : undefined;
 }
 
+// The page and page-size checks are shared by every paged list (Clients, Pool).
+export function pageFromUrl(raw: unknown): number {
+  const page = toWholeNumber(raw);
+  return page !== undefined && page >= 1 && page <= MAX_PAGE ? page : CLIENTS_PAGE_DEFAULTS.page;
+}
+
+export function limitFromUrl(raw: unknown): PageSize {
+  const limit = toWholeNumber(raw);
+  return (PAGE_SIZES as readonly number[]).includes(limit ?? NaN)
+    ? (limit as PageSize)
+    : CLIENTS_PAGE_DEFAULTS.limit;
+}
+
 // Turns whatever the URL holds into a complete, valid page state. It always returns every key
 // (the router merges the raw search with this result, so a missing key would let a raw value
 // through) and never lets an invalid value reach the API, which would answer 400.
 export function validateClientsSearch(search: Record<string, unknown>): ClientsPageParams {
-  const page = toWholeNumber(search.page);
-  const limit = toWholeNumber(search.limit);
-
   return {
-    page: page !== undefined && page >= 1 && page <= MAX_PAGE ? page : CLIENTS_PAGE_DEFAULTS.page,
-    limit: (PAGE_SIZES as readonly number[]).includes(limit ?? NaN)
-      ? (limit as PageSize)
-      : CLIENTS_PAGE_DEFAULTS.limit,
+    page: pageFromUrl(search.page),
+    limit: limitFromUrl(search.limit),
     search: toText(search.search),
     status: oneOf(search.status, clientStatusValues),
     sort: oneOf(search.sort, ['name', 'createdAt'] as const) ?? CLIENTS_PAGE_DEFAULTS.sort,

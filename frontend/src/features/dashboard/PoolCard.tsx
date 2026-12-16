@@ -22,7 +22,7 @@ export function PoolCard({ refreshKey }: { refreshKey: number }) {
           <p className="text-3xl font-semibold tabular-nums">{formatCount(total)}</p>
           <div>
             <Button asChild variant="outline" size="sm">
-              <Link to="/clients">Go to Clients</Link>
+              <Link to="/clients/pool">View pool</Link>
             </Button>
           </div>
         </div>
