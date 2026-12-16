@@ -1,0 +1,153 @@
+import type { IncomingMessage } from 'node:http';
+import { errorBody, sendJson, startServer, type TestServer } from '@/test/http-server';
+
+export const TEST_EMAIL = 'ann@example.com';
+export const TEST_PASSWORD = 'secret-password';
+
+export type RefreshMode = 'ok' | '401' | '404' | '503' | 'garbage';
+
+export interface FakeAuthApi {
+  server: TestServer;
+  /** Current valid refresh token; null after logout. */
+  refreshToken: () => string | null;
+  /** How many times POST /auth/refresh was called, whatever the answer. */
+  refreshCalls: () => number;
+  logoutCalls: () => number;
+  /** Makes every issued access token invalid, like waiting out its lifetime. */
+  expireAccessTokens: () => void;
+  setRefreshMode: (mode: RefreshMode) => void;
+  setRefreshDelay: (ms: number) => void;
+  /** Pretends another device signed in: the current refresh token stops working. */
+  rotateElsewhere: () => void;
+  close: () => Promise<void>;
+}
+
+function bearer(req: IncomingMessage): string {
+  return /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+// A small stand-in for the real auth endpoints with the same rotation rules: a refresh token works
+// once, a newer sign-in or refresh replaces it, and logout kills it.
+export async function startFakeAuthApi(): Promise<FakeAuthApi> {
+  let counter = 0;
+  let currentRefresh: string | null = null;
+  const validAccess = new Set<string>();
+  let refreshCalls = 0;
+  let logoutCalls = 0;
+  let refreshMode: RefreshMode = 'ok';
+  let refreshDelay = 0;
+
+  const issue = () => {
+    counter += 1;
+    const accessToken = `access-${counter}`;
+    const refreshToken = `refresh-${counter}`;
+    validAccess.add(accessToken);
+    currentRefresh = refreshToken;
+    return { accessToken, refreshToken };
+  };
+  const authorized = (req: IncomingMessage) => validAccess.has(bearer(req));
+
+  const server = await startServer((req, res) => {
+    void (async () => {
+      const url = req.url ?? '';
+
+      if (req.method === 'POST' && url === '/auth/login') {
+        const body = await readJson(req);
+        if (body.email === TEST_EMAIL && body.password === TEST_PASSWORD) {
+          return sendJson(res, 200, issue());
+        }
+        return sendJson(
+          res,
+          401,
+          errorBody(401, 'Unauthorized', 'Your email or password is incorrect'),
+        );
+      }
+
+      if (req.method === 'POST' && url === '/auth/refresh') {
+        refreshCalls += 1;
+        if (refreshDelay > 0) await new Promise((r) => setTimeout(r, refreshDelay));
+        if (refreshMode === '401')
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        if (refreshMode === '404')
+          return sendJson(res, 404, errorBody(404, 'Not Found', 'User not found'));
+        if (refreshMode === '503') {
+          res.writeHead(503, { 'Content-Type': 'text/html' });
+          return res.end('<html>Service Unavailable</html>');
+        }
+        if (refreshMode === 'garbage') return sendJson(res, 200, { hello: 'world' });
+        if (currentRefresh === null || bearer(req) !== currentRefresh) {
+          return sendJson(res, 403, errorBody(403, 'Forbidden', 'Access denied'));
+        }
+        return sendJson(res, 200, issue());
+      }
+
+      if (req.method === 'POST' && url === '/auth/logout') {
+        logoutCalls += 1;
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        currentRefresh = null;
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end('true');
+      }
+
+      if (req.method === 'GET' && url === '/users/me') {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        return sendJson(res, 200, {
+          id: 1,
+          name: 'Ann',
+          email: TEST_EMAIL,
+          role: 'MANAGER',
+          createdAt: '2026-12-01T00:00:00.000Z',
+        });
+      }
+
+      // Judges the token on arrival but answers late, like a request that was in flight while a
+      // refresh happened.
+      if (url === '/slow') {
+        const allowed = authorized(req);
+        await new Promise((r) => setTimeout(r, 150));
+        return allowed
+          ? sendJson(res, 200, { ok: true })
+          : sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+      }
+
+      if (url.startsWith('/data')) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        if (url === '/data/forbidden') return sendJson(res, 403, errorBody(403, 'Forbidden', 'No'));
+        return sendJson(res, 200, { ok: true, url });
+      }
+
+      return sendJson(res, 404, errorBody(404, 'Not Found', `Cannot ${req.method} ${url}`));
+    })();
+  });
+
+  return {
+    server,
+    refreshToken: () => currentRefresh,
+    refreshCalls: () => refreshCalls,
+    logoutCalls: () => logoutCalls,
+    expireAccessTokens: () => validAccess.clear(),
+    setRefreshMode: (mode) => {
+      refreshMode = mode;
+    },
+    setRefreshDelay: (ms) => {
+      refreshDelay = ms;
+    },
+    rotateElsewhere: () => {
+      issue();
+    },
+    close: () => server.close(),
+  };
+}

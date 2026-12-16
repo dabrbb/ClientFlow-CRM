@@ -17,6 +17,8 @@ export interface NavItem {
   to: NavPath;
   icon: LucideIcon;
   description: string;
+  /** Hidden from managers (the API refuses them too). */
+  adminOnly?: boolean;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -49,12 +51,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: '/activity',
     icon: Activity,
     description: 'The audit log: who changed what and when. For admins.',
+    adminOnly: true,
   },
   {
     title: 'Users',
     to: '/users',
     icon: Users,
     description: 'The people who can sign in to ClientFlow. For admins.',
+    adminOnly: true,
   },
 ];
 

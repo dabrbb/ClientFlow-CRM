@@ -1,5 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { User, Workflow } from 'lucide-react';
+import { Workflow } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -14,10 +14,14 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { NAV_ITEMS } from '@/components/layout/nav-items';
+import { UserMenu } from '@/components/layout/UserMenu';
+import { useAuth } from '@/lib/auth/use-auth';
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { setOpenMobile } = useSidebar();
+  const { user } = useAuth();
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === 'ADMIN');
 
   // On a phone the menu is a drawer; close it once a destination is chosen.
   const closeDrawer = () => setOpenMobile(false);
@@ -45,7 +49,7 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <nav aria-label="Main">
               <SidebarMenu>
-                {NAV_ITEMS.map((item) => {
+                {items.map((item) => {
                   const isActive = pathname === item.to || pathname.startsWith(`${item.to}/`);
                   return (
                     <SidebarMenuItem key={item.to}>
@@ -65,18 +69,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        {/* Placeholder only: it becomes the signed-in user once authentication exists. */}
-        <div className="flex h-12 items-center gap-2 overflow-hidden rounded-md p-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sidebar-accent-foreground">
-            <User className="size-4" aria-hidden="true" />
-          </div>
-          <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-medium">Account</span>
-            <span className="truncate text-xs text-muted-foreground">
-              Sign-in not connected yet
-            </span>
-          </div>
-        </div>
+        <UserMenu />
       </SidebarFooter>
     </Sidebar>
   );

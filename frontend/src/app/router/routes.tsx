@@ -1,9 +1,13 @@
 import { createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppLayout } from '@/app/layout/AppLayout';
+import { RequireRole } from '@/components/auth/RequireRole';
+import { authStore } from '@/lib/auth/auth';
+import { sanitizeRedirect, validateLoginSearch } from '@/lib/auth/safe-redirect';
 import { ActivityPage } from '@/pages/ActivityPage';
 import { ClientsPage } from '@/pages/ClientsPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DealsPage } from '@/pages/DealsPage';
+import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { UsersPage } from '@/pages/UsersPage';
@@ -26,10 +30,34 @@ const indexRoute = createRoute({
   },
 });
 
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'login',
+  // `redirect` comes from the URL, so anyone can craft it: only an in-app path is kept.
+  validateSearch: validateLoginSearch,
+  beforeLoad: async ({ search }) => {
+    await authStore.whenReady();
+    // Already signed in: skip the form.
+    if (authStore.getState().status === 'authenticated') {
+      const target = sanitizeRedirect(search.redirect);
+      if (target) throw redirect({ href: target, replace: true });
+      throw redirect({ to: '/dashboard', replace: true });
+    }
+  },
+  component: LoginPage,
+});
+
 // Pathless layout: wraps every section in the sidebar and the topbar without adding a URL segment.
+// It is also the guard: nobody without a session gets past it.
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
+  beforeLoad: async ({ location }) => {
+    await authStore.whenReady();
+    if (authStore.getState().status === 'anonymous') {
+      throw redirect({ to: '/login', search: { redirect: location.href }, replace: true });
+    }
+  },
   component: AppLayout,
 });
 
@@ -56,16 +84,25 @@ const tasksRoute = createRoute({
 const activityRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'activity',
-  component: ActivityPage,
+  component: () => (
+    <RequireRole role="ADMIN">
+      <ActivityPage />
+    </RequireRole>
+  ),
 });
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'users',
-  component: UsersPage,
+  component: () => (
+    <RequireRole role="ADMIN">
+      <UsersPage />
+    </RequireRole>
+  ),
 });
 
 export const routeTree = rootRoute.addChildren([
   indexRoute,
+  loginRoute,
   appRoute.addChildren([
     dashboardRoute,
     clientsRoute,

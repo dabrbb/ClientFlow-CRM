@@ -32,7 +32,7 @@ export default tseslint.config(
   {
     // An ApiError keeps the original AxiosError as `cause`, and that holds the request config
     // (including the Authorization header once sign-in exists). Nothing in the API layer may log.
-    files: ['src/lib/api/**/*.ts'],
+    files: ['src/lib/api/**/*.ts', 'src/lib/auth/**/*.ts'],
     rules: { 'no-console': 'error' },
   },
 );
