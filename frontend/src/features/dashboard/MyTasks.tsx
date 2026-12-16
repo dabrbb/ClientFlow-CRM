@@ -1,0 +1,51 @@
+import { SectionCard } from '@/features/dashboard/SectionCard';
+import { isOverdue, pickUpcomingTasks } from '@/features/dashboard/compute';
+import { formatDueDate } from '@/features/dashboard/format';
+import { TASK_STATUS_LABELS } from '@/features/dashboard/labels';
+import { RECENT_LIMIT, dashboardApi } from '@/lib/api/endpoints/dashboard';
+import { useApiResource } from '@/lib/use-api-resource';
+
+export function MyTasks({ refreshKey }: { refreshKey: number }) {
+  const resource = useApiResource((signal) => dashboardApi.getMyTasks(signal), refreshKey);
+
+  return (
+    <SectionCard
+      title="My tasks"
+      description="Your open tasks, soonest due first."
+      resource={resource}
+      isEmpty={(tasks) => pickUpcomingTasks(tasks, RECENT_LIMIT).openCount === 0}
+      empty="You have no open tasks."
+    >
+      {(tasks) => {
+        const { tasks: shown, openCount } = pickUpcomingTasks(tasks, RECENT_LIMIT);
+        const now = new Date();
+        return (
+          <div className="grid gap-3">
+            <ul className="grid gap-3">
+              {shown.map((task) => (
+                <li key={task.id} className="grid gap-0.5 text-sm">
+                  <span className="truncate font-medium">{task.title}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    <span>{TASK_STATUS_LABELS[task.status]}</span>
+                    <span>
+                      {task.dueDate ? `Due ${formatDueDate(task.dueDate)}` : 'No due date'}
+                    </span>
+                    {isOverdue(task, now) && (
+                      <span className="font-medium text-destructive">Overdue</span>
+                    )}
+                    {task.deal && <span className="truncate">Deal: {task.deal.title}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {openCount > shown.length && (
+              <p className="text-xs text-muted-foreground">
+                Showing {shown.length} of {openCount} open tasks.
+              </p>
+            )}
+          </div>
+        );
+      }}
+    </SectionCard>
+  );
+}
