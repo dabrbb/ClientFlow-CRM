@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { ClientsPagination } from '@/features/clients/ClientsPagination';
 import { ListCard } from '@/features/clients/ListCard';
-import { PoolTable, PoolTableSkeleton } from '@/features/clients/PoolTable';
+import { PoolTable, PoolTableSkeleton, type PoolClaimControl } from '@/features/clients/PoolTable';
 import type { PoolPage } from '@/lib/api/endpoints/pool';
 import type { ApiResource } from '@/lib/use-api-resource';
 import { cn } from '@/lib/utils';
@@ -15,10 +15,13 @@ export function PoolContent({
   resource,
   page,
   onPage,
+  claim,
 }: {
   resource: Pick<ApiResource<PoolPage>, 'status' | 'data' | 'error' | 'reload'>;
   page: number;
   onPage: (page: number) => void;
+  /** The Claim buttons of the rows; without it the rows are plain text. */
+  claim?: PoolClaimControl;
 }) {
   const refreshing = resource.status === 'loading' && resource.data !== null;
 
@@ -29,7 +32,7 @@ export function PoolContent({
           return (
             <>
               <div className={cn('transition-opacity', refreshing && 'opacity-60')}>
-                <PoolTable clients={data.data} />
+                <PoolTable clients={data.data} claim={claim} />
               </div>
               <ClientsPagination
                 meta={data.meta}

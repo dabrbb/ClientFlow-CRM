@@ -151,3 +151,87 @@ describe('createPoolApi.list with the signed-in client', () => {
     expect(isApiError(error) && error.kind).toBe('validation');
   });
 });
+
+describe('createPoolApi.claim', () => {
+  let fake: FakeAuthApi;
+  beforeAll(async () => {
+    fake = await startFakeAuthApi();
+  });
+  afterAll(() => fake.close());
+
+  async function signedIn() {
+    const h = createHarness(fake.server.url);
+    await h.store.signIn(TEST_EMAIL, TEST_PASSWORD);
+    fake.server.requests.length = 0;
+    return { h, api: createPoolApi(h.client) };
+  }
+
+  it('POSTs /clients/:id/claim with the Bearer token and no body, and returns the client', async () => {
+    const { h, api } = await signedIn();
+    const claimed = await api.claim(12);
+    const request = fake.server.requests.at(-1);
+    expect(request?.method).toBe('POST');
+    expect(request?.url).toBe('/clients/12/claim');
+    expect(request?.headers.authorization).toBe('Bearer ' + h.tokens.getAccess());
+    expect([undefined, '0']).toContain(request?.headers['content-length']);
+    expect(claimed.id).toBe(12);
+  });
+
+  it('409 is a conflict ApiError with the API text', async () => {
+    const { api } = await signedIn();
+    const error = await failure(api.claim(409));
+    expect(isApiError(error) && error.kind).toBe('conflict');
+    expect(isApiError(error) && error.status).toBe(409);
+    expect(isApiError(error) && error.message).toBe('This client is already assigned to a manager');
+  });
+
+  it('404 is a not_found ApiError', async () => {
+    const { api } = await signedIn();
+    const error = await failure(api.claim(404));
+    expect(isApiError(error) && error.kind).toBe('not_found');
+  });
+
+  it('5xx is a server ApiError', async () => {
+    const { api } = await signedIn();
+    const error = await failure(api.claim(500));
+    expect(isApiError(error) && error.kind).toBe('server');
+  });
+
+  it.each([0, -1, 1.5, NaN, Infinity, 2 ** 60])(
+    'id %s is refused before any request',
+    async (id) => {
+      const { api } = await signedIn();
+      const error = await failure(api.claim(id));
+      expect(isApiError(error) && error.kind).toBe('validation');
+      expect(fake.server.requests).toHaveLength(0);
+    },
+  );
+
+  it('an aborted signal sends nothing and reports canceled', async () => {
+    const { api } = await signedIn();
+    const controller = new AbortController();
+    controller.abort();
+    const error = await failure(api.claim(5, controller.signal));
+    expect(isApiError(error) && error.kind).toBe('canceled');
+    expect(fake.server.requests).toHaveLength(0);
+  });
+
+  it('401 without a session is unauthorized', async () => {
+    const api = createPoolApi(createHarness(fake.server.url).client);
+    const error = await failure(api.claim(5));
+    expect(isApiError(error) && error.kind).toBe('unauthorized');
+  });
+
+  it('an expired access token: one refresh, then the POST is repeated once and succeeds', async () => {
+    const { api } = await signedIn();
+    const before = fake.refreshCalls();
+    fake.expireAccessTokens();
+    const claimed = await api.claim(21);
+    expect(claimed.id).toBe(21);
+    expect(fake.refreshCalls() - before).toBe(1);
+    const posts = fake.server.requests.filter(
+      (r) => r.method === 'POST' && r.url === '/clients/21/claim',
+    );
+    expect(posts).toHaveLength(2);
+  });
+});

@@ -122,6 +122,49 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
           : sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
       }
 
+      // Like POST /clients/:id/claim: 404 for id 404, 409 for id 409, 500 for id 500, else 201.
+      const claimParts = url.split('/');
+      const isClaim =
+        claimParts.length === 4 && claimParts[1] === 'clients' && claimParts[3] === 'claim';
+      if (req.method === 'POST' && isClaim) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        const id = claimParts[2];
+        if (!Array.from(id).every((ch) => ch >= '0' && ch <= '9')) {
+          return sendJson(
+            res,
+            400,
+            errorBody(400, 'Bad Request', 'Validation failed (numeric string is expected)'),
+          );
+        }
+        if (id === '404')
+          return sendJson(res, 404, errorBody(404, 'Not Found', 'Client not found'));
+        if (id === '409') {
+          return sendJson(
+            res,
+            409,
+            errorBody(409, 'Conflict', 'This client is already assigned to a manager'),
+          );
+        }
+        if (id === '500')
+          return sendJson(
+            res,
+            500,
+            errorBody(500, 'Internal Server Error', 'Internal server error'),
+          );
+        return sendJson(res, 201, {
+          id: Number(id),
+          name: 'Taken Ltd',
+          email: null,
+          phone: null,
+          status: 'LEAD',
+          deletedAt: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          userId: 1,
+        });
+      }
+
       // Like GET /clients/pool: only page and limit exist, anything else is a 400.
       if (url.startsWith('/clients/pool')) {
         if (!authorized(req))

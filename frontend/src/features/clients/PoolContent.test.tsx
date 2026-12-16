@@ -33,14 +33,14 @@ const full = (page: number, total: number, limit = 10) =>
   );
 
 describe('PoolContent', () => {
-  it('shows three columns (Name, Status, Added) and no contacts', () => {
+  it('shows the columns Name, Status, Added and Actions, and no contacts', () => {
     const out = html({
       data: poolPage([
         poolClient({ name: 'Acme Ltd', status: 'LEAD', createdAt: '2026-12-01T10:00:00Z' }),
       ]),
     });
     const headers = [...out.matchAll(new RegExp('<th [^>]*>(.*?)</th>', 'g'))].map((m) => m[1]);
-    expect(headers).toEqual(['Name', 'Status', 'Added']);
+    expect(headers).toEqual(['Name', 'Status', 'Added', 'Actions']);
     for (const text of ['Acme Ltd', 'Lead', '1 Dec 2026']) expect(out).toContain(text);
     expect(out.toLowerCase()).not.toContain('email');
     expect(out.toLowerCase()).not.toContain('phone');
@@ -55,7 +55,7 @@ describe('PoolContent', () => {
       expect(out).toContain(`>${label}</span>`);
   });
 
-  it('escapes hostile text; rows have no links or buttons (nothing to take yet)', () => {
+  it('escapes hostile text; without a claim control the rows have no links or buttons', () => {
     const out = html({ data: poolPage([poolClient({ name: '<img src=x onerror=alert(1)>' })]) });
     expect(out).not.toContain('<img');
     const rows = out.slice(out.indexOf('<tbody'), out.indexOf('</tbody>'));
@@ -125,5 +125,67 @@ describe('PoolContent', () => {
     const out = html({ status: 'loading', data: full(2, 53) }, 2);
     expect(flat(out)).toContain('Showing 11–20 of 53');
     expect(flat(out)).not.toContain('Loading page');
+  });
+});
+
+describe('PoolContent with Claim buttons', () => {
+  const clients = [
+    poolClient({ id: 1, name: 'Acme Ltd' }),
+    poolClient({ id: 2, name: 'Beta Inc' }),
+    poolClient({ id: 3, name: 'Gamma' }),
+  ];
+  const withClaim = (pendingId: number | null) =>
+    renderToStaticMarkup(
+      <PoolContent
+        page={1}
+        onPage={vi.fn()}
+        claim={{ pendingId, onClaim: vi.fn() }}
+        resource={
+          { status: 'success', data: poolPage(clients), error: null, reload } as Props['resource']
+        }
+      />,
+    );
+  const buttons = (out: string) =>
+    [
+      ...out.matchAll(
+        new RegExp('<button [^>]*aria-label="(?:Claim|Claiming) [^>]*>.*?</button>', 'g'),
+      ),
+    ].map((m) => m[0]);
+
+  it('every row has a Claim button named after its client', () => {
+    const list = buttons(withClaim(null));
+    expect(list).toHaveLength(3);
+    expect(list[0]).toContain('aria-label="Claim Acme Ltd"');
+    expect(list[1]).toContain('aria-label="Claim Beta Inc"');
+    for (const button of list) {
+      expect(button).toContain('>Claim</button>');
+      expect(button).not.toContain('disabled=""');
+      expect(button).toContain('aria-busy="false"');
+    }
+  });
+
+  it('while one is claimed: it says Claiming…, shows a spinner and is busy; all buttons are disabled', () => {
+    const list = buttons(withClaim(2));
+    expect(list).toHaveLength(3);
+    expect(list.every((b) => b.includes('disabled=""'))).toBe(true);
+    expect(list[1]).toContain('aria-label="Claiming Beta Inc"');
+    expect(list[1]).toContain('aria-busy="true"');
+    expect(list[1]).toContain('Claiming…');
+    expect(list[1]).toContain('animate-spin');
+    expect(list[0]).toContain('>Claim</button>');
+    expect(list[0]).toContain('aria-busy="false"');
+    expect(list[2]).toContain('>Claim</button>');
+  });
+
+  it('Status and Added are hidden on narrow screens and repeated as a compact line under the name', () => {
+    const out = withClaim(null);
+    expect(out).toContain('hidden w-28 sm:table-cell');
+    expect(out).toContain('hidden w-32 sm:table-cell');
+    expect(out).toContain('sm:hidden');
+  });
+
+  it('the skeleton has the same four columns', () => {
+    const out = html({ status: 'loading' });
+    expect(out.split('<th ').length - 1).toBe(4);
   });
 });

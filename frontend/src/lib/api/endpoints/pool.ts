@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import type { components } from '@/api/types';
 import { apiClient } from '@/lib/api/client';
+import { ApiError } from '@/lib/api/errors';
 
 type Schemas = components['schemas'];
 
@@ -8,6 +9,8 @@ type Schemas = components['schemas'];
 // contacts (email, phone) out on purpose, so a client cannot be worked on without being taken.
 export type PoolClient = Schemas['PoolClientDto'];
 export type PoolPage = Schemas['PoolResponseDto'];
+// What claiming returns: the full client card (the contacts included).
+export type ClaimedClient = Schemas['ClientResponseDto'];
 
 // What the API assumes when a parameter is left out (GET /clients/pool).
 export const POOL_API_DEFAULTS = { page: 1, limit: 10 } as const;
@@ -33,6 +36,20 @@ export function createPoolApi(client: AxiosInstance) {
     async list(query: PoolListQuery = {}, signal?: AbortSignal): Promise<PoolPage> {
       const { data } = await client.get<PoolPage>('/clients/pool', {
         params: compactPoolQuery(query),
+        signal,
+      });
+      return data;
+    },
+
+    // Takes a pool client: the caller becomes its manager (any signed-in user may, an admin too).
+    // POST with no body. 409 when somebody already manages it, 404 when it is gone or archived.
+    // Not repeatable: a second claim of the same client is a 409.
+    async claim(id: number, signal?: AbortSignal): Promise<ClaimedClient> {
+      // Checked here so a bad id never becomes a request (and never a path like /clients/1.5/claim).
+      if (!Number.isSafeInteger(id) || id < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      const { data } = await client.post<ClaimedClient>(`/clients/${id}/claim`, undefined, {
         signal,
       });
       return data;
