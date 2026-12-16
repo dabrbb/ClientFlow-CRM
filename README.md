@@ -322,6 +322,10 @@ npm run test:cov              # with coverage report
 
 The environment variables, all commands and the project notes are in [backend/README.md](backend/README.md).
 
+### Frontend (work in progress)
+
+A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. Only the scaffold exists so far: it starts, builds and checks that it can reach the API; there are no CRM pages yet. It runs on http://localhost:5173, so the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md). The frontend is not part of Docker Compose yet.
+
 ## Roadmap
 
 The project is built in 15 stages, each finished stage landing as its own commit.
@@ -353,7 +357,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan**
 - [ ] Public demo deployment
-- [ ] Web frontend
+- [ ] Web frontend (the `frontend/` scaffold is done, the pages are not)
 
 ## Author
 
