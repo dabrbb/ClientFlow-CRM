@@ -1,11 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  formatAmount,
-  formatCount,
-  formatDate,
-  formatDateTime,
-  formatDueDate,
-} from '@/features/dashboard/format';
+import { formatAmount, formatCount, formatDate, formatDateTime, formatDueDate } from '@/lib/format';
 
 describe('numbers', () => {
   it('formatAmount always shows two decimals and thousands separators, with no currency', () => {

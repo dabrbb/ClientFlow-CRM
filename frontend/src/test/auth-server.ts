@@ -122,6 +122,30 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
           : sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
       }
 
+      // Like GET /clients: answers 400 for a limit the real API would refuse.
+      if (url.startsWith('/clients')) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        const query = new URL(url, 'http://x').searchParams;
+        const limit = query.get('limit');
+        if (limit !== null && !(Number(limit) >= 1 && Number(limit) <= 100)) {
+          return sendJson(
+            res,
+            400,
+            errorBody(400, 'Bad Request', ['limit must not be greater than 100']),
+          );
+        }
+        return sendJson(res, 200, {
+          data: [],
+          meta: {
+            page: Number(query.get('page') ?? 1),
+            limit: Number(limit ?? 10),
+            total: 0,
+            pages: 0,
+          },
+        });
+      }
+
       if (url.startsWith('/data')) {
         if (!authorized(req))
           return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));

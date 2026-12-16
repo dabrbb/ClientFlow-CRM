@@ -10,7 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatAmount, formatCount } from '@/features/dashboard/format';
+import { formatAmount, formatCount } from '@/lib/format';
 import { dashboardApi, type DashboardTotals } from '@/lib/api/endpoints/dashboard';
 import { getErrorMessage } from '@/lib/api/errors';
 import { useApiResource } from '@/lib/use-api-resource';

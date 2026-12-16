@@ -1,5 +1,17 @@
-import { createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-router';
+import {
+  createRootRoute,
+  createRoute,
+  Outlet,
+  redirect,
+  stripSearchParams,
+  type SearchSchemaInput,
+} from '@tanstack/react-router';
 import { AppLayout } from '@/app/layout/AppLayout';
+import {
+  CLIENTS_PAGE_DEFAULTS,
+  validateClientsSearch,
+  type ClientsPageParams,
+} from '@/features/clients/clients-query';
 import { RequireRole } from '@/components/auth/RequireRole';
 import { authStore } from '@/lib/auth/auth';
 import { sanitizeRedirect, validateLoginSearch } from '@/lib/auth/safe-redirect';
@@ -69,6 +81,12 @@ const dashboardRoute = createRoute({
 const clientsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'clients',
+  // The page state lives in the URL. Defaults are left out of links, so /clients stays /clients.
+  // The input type with every key optional (and marked as a search input) lets a plain link to
+  // /clients omit the search; the validator still returns the full state.
+  validateSearch: (search: Partial<Record<keyof ClientsPageParams, unknown>> & SearchSchemaInput) =>
+    validateClientsSearch(search),
+  search: { middlewares: [stripSearchParams(CLIENTS_PAGE_DEFAULTS)] },
   component: ClientsPage,
 });
 const dealsRoute = createRoute({

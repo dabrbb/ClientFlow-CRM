@@ -1,6 +1,6 @@
 import { SectionCard } from '@/features/dashboard/SectionCard';
-import { formatCount, formatDate } from '@/features/dashboard/format';
-import { CLIENT_STATUS_LABELS } from '@/features/dashboard/labels';
+import { formatCount, formatDate } from '@/lib/format';
+import { CLIENT_STATUS_LABELS } from '@/lib/labels';
 import { dashboardApi } from '@/lib/api/endpoints/dashboard';
 import { useApiResource } from '@/lib/use-api-resource';
 

@@ -45,7 +45,8 @@ server for the same project (it prints the PID of the running one).
 | `/login`                                                      | sign-in page (public)             |
 | `/`                                                           | redirects to `/dashboard`         |
 | `/dashboard`                                                  | the Dashboard (see below)         |
-| `/clients`, `/deals`, `/tasks`, `/activity`, `/users`         | placeholders inside the app shell |
+| `/clients`                                                    | the Clients list (see below)      |
+| `/deals`, `/tasks`, `/activity`, `/users`                     | placeholders inside the app shell |
 | anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page             |
 
 - **Sidebar** (shadcn `sidebar`): the six sections with Lucide icons and the active one
@@ -115,6 +116,66 @@ Limits worth knowing:
 - `GET /deals` and `GET /tasks` return everything the caller may see in one response. That is fine
   for now and will need server-side paging if the data grows.
 
+## Clients
+
+`/clients` lists the clients the signed-in user may see (a manager: the ones assigned to them; an
+admin: every active client, the pool included) from `GET /clients`. It is read-only: there is no
+creating, editing, claiming or archiving yet, and rows are not links (the details page comes later).
+Columns: Name, Status (coloured label), Email, Phone, Created. A missing email or phone is shown as a
+dash. Below 768 px Email is hidden and below 1024 px Phone is too; long values are cut with an
+ellipsis and show in full as a tooltip, so the page itself never scrolls sideways.
+
+**The page state lives in the URL**, so a refresh, the Back/Forward buttons and a copied link all
+restore it. Values equal to the API's defaults are left out of the URL (`/clients` is page 1, 10 rows,
+newest first, no filter).
+
+| Parameter | Values                               | Default     | Meaning                                 |
+| --------- | ------------------------------------ | ----------- | --------------------------------------- |
+| `page`    | whole number 1 to 100000             | `1`         | page number                             |
+| `limit`   | `10`, `25`, `50`                     | `10`        | rows per page                           |
+| `search`  | text                                 | none        | name, email or phone (case-insensitive) |
+| `status`  | `LEAD`, `ACTIVE`, `INACTIVE`, `LOST` | none        | one status                              |
+| `sort`    | `name`, `createdAt`                  | `createdAt` | the only sortable columns               |
+| `order`   | `asc`, `desc`                        | `desc`      | direction                               |
+
+Anything else in the URL is repaired, never sent: an invalid or repeated value falls back to the
+default (a repeated parameter uses its first value), unknown parameters are dropped, so the API never
+answers 400 because of a hand-edited address. Values stay plain text: the router's default parser
+turns `?search=1.50` into the number 1.5, so `src/app/router/search-params.ts` replaces it
+(it affects only `/clients` and `/login`'s `redirect`).
+
+- **Search** has a 300 ms debounce, so typing sends one request per pause; Enter applies it at once;
+  blanks around it are trimmed and an empty box removes the parameter. Back/Forward and Clear filters
+  put the URL's value back into the box, and a late timer never overwrites a newer URL value
+  (`features/clients/search-draft.ts`).
+- **Status** and **rows per page** are selects; "All statuses" removes `status`.
+- Any change of search, status or page size goes back to page 1. **Clear filters** resets search,
+  status and page size and keeps the sort; it is disabled when there is nothing to reset.
+- **Sorting** works on Name (first click A to Z) and Created (first click newest first); a second
+  click flips the direction, and the header carries `aria-sort`.
+- **Pagination** shows "Showing 11–20 of 53", "Page 2 of 6", Previous and Next. While another page
+  loads, the old rows stay (dimmed, `aria-busy`) and the footer says "Loading page 3…" instead of
+  describing the old rows as the new page. A page past the end shows "This page does not exist" with
+  "Go to the last page".
+- **States:** a skeleton on the first load, an error with "Try again" (the toolbar stays usable),
+  "There are no clients yet." (admin) or "No clients are assigned to you yet." (manager) for an empty
+  list, and "No clients match your search or filters." with "Clear filters" when a search or status is
+  set. A new request cancels the one in flight and a late answer never replaces a newer one. Every
+  request goes through `useApiResource`; there is still no cache, polling or TanStack Query.
+
+Known limits:
+
+- **No manager filter**, no `createdAfter` control and no sorting by status, email or phone: the
+  page only offers what was planned for this stage (the API has `managerId` and `createdAfter`).
+- **Ties are not stable.** The API sorts by one column with no tie-breaker, so clients with equal
+  names (or created at the same instant) can repeat or go missing across pages. Fixing it takes a
+  one-line backend change (`id` as a second sort key) that has not been made.
+- The list does not show who manages a client or whether it is in the pool: the API does not
+  return that in the list.
+- If a search is submitted twice before the address bar has caught up with the first one, the
+  box follows the address in order and keeps the newest text; going Back/Forward to a value that is
+  still waiting to appear in the URL is treated as the box's own change.
+
 ## Authentication
 
 - **Sign-in.** `/login` calls `POST /auth/login`, then `GET /users/me`. Every route except `/login` and the
@@ -160,11 +221,18 @@ src/
   main.tsx, index.css            entry point (RouterProvider), theme variables
   app/router/                    router (index.ts) and the route tree (routes.tsx)
   app/layout/AppLayout.tsx       sidebar + topbar + the page outlet
+  app/router/search-params.ts    plain-text parseSearch/stringifySearch for the router
   components/layout/             AppSidebar, Topbar, PagePlaceholder, nav-items
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
-  pages/                         one placeholder per section, plus NotFoundPage
+  features/dashboard/            the Dashboard sections
+  features/clients/              the Clients table, toolbar, pagination, URL state (clients-query, search-draft)
+  pages/                         the pages (Dashboard, Clients, Login) and placeholders for the other sections
   hooks/use-mobile.ts            breakpoint hook used by the sidebar
-  lib/env.ts                     reads and checks VITE_API_URL (not used until the API client)
+  lib/api/                       axios client, ApiError, one file per group of endpoints (endpoints/)
+  lib/auth/                      tokens, refresh, session store, safe redirect
+  lib/format.ts, lib/labels.ts   shared number/date formatting and enum labels
+  lib/use-api-resource.ts        the loading hook used by Dashboard and Clients
+  lib/env.ts                     reads and checks VITE_API_URL
   lib/utils.ts                   cn() helper (generated by shadcn)
 ```
 

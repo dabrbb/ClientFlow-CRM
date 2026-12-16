@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/features/dashboard/SectionCard';
-import { formatCount } from '@/features/dashboard/format';
+import { formatCount } from '@/lib/format';
 import { dashboardApi } from '@/lib/api/endpoints/dashboard';
 import { useApiResource } from '@/lib/use-api-resource';
 

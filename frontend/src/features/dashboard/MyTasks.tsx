@@ -1,7 +1,7 @@
 import { SectionCard } from '@/features/dashboard/SectionCard';
 import { isOverdue, pickUpcomingTasks } from '@/features/dashboard/compute';
-import { formatDueDate } from '@/features/dashboard/format';
-import { TASK_STATUS_LABELS } from '@/features/dashboard/labels';
+import { formatDueDate } from '@/lib/format';
+import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { RECENT_LIMIT, dashboardApi } from '@/lib/api/endpoints/dashboard';
 import { useApiResource } from '@/lib/use-api-resource';
 

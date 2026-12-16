@@ -50,3 +50,32 @@ export function activity(
     ...overrides,
   };
 }
+
+export function client(
+  overrides: Partial<Schemas['ClientResponseDto']> = {},
+): Schemas['ClientResponseDto'] {
+  return {
+    id: 1,
+    name: 'Acme Ltd',
+    email: null,
+    phone: null,
+    status: 'ACTIVE',
+    deletedAt: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    userId: 1,
+    ...overrides,
+  };
+}
+
+export function clientsPage(
+  clients: Schemas['ClientResponseDto'][],
+  meta: Partial<Schemas['PageMetaDto']> = {},
+): Schemas['ClientsPageResponseDto'] {
+  const limit = meta.limit ?? 10;
+  const total = meta.total ?? clients.length;
+  return {
+    data: clients,
+    meta: { page: 1, limit, total, pages: Math.ceil(total / limit), ...meta },
+  };
+}

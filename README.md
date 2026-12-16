@@ -324,7 +324,7 @@ The environment variables, all commands and the project notes are in [backend/RE
 
 ### Frontend (work in progress)
 
-A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. Only the app shell exists so far: a sidebar, a topbar and routing between six placeholder sections (Dashboard, Clients, Deals, Tasks, Activity, Users). It does not call the API yet and has no sign-in. It runs on http://localhost:5173, so once it talks to the API, the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md). The frontend is not part of Docker Compose yet.
+A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. So far it has an app shell (sidebar, topbar, routing), sign-in with token refresh and role-based menus, a Dashboard with real data, and a read-only Clients list (search, status filter, sorting and pagination kept in the URL). Deals, Tasks, Activity and Users are still placeholders, and there is no way yet to create or edit anything from the UI. It runs on http://localhost:5173, so the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md). The frontend is not part of Docker Compose yet.
 
 ## Roadmap
 
@@ -357,7 +357,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan**
 - [ ] Public demo deployment
-- [ ] Web frontend (the `frontend/` scaffold and app shell are done, the functional pages are not)
+- [ ] Web frontend (done: scaffold, app shell, sign-in, Dashboard, Clients list; the other pages and all create/edit screens are not)
 
 ## Author
 

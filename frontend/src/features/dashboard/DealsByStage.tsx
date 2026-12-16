@@ -1,7 +1,7 @@
 import { SectionCard } from '@/features/dashboard/SectionCard';
 import { countByStage, openDealsValue, stageShares } from '@/features/dashboard/compute';
-import { formatAmount, formatCount } from '@/features/dashboard/format';
-import { STAGE_LABELS } from '@/features/dashboard/labels';
+import { formatAmount, formatCount } from '@/lib/format';
+import { STAGE_LABELS } from '@/lib/labels';
 import { dashboardApi } from '@/lib/api/endpoints/dashboard';
 import { useApiResource } from '@/lib/use-api-resource';
 import { cn } from '@/lib/utils';

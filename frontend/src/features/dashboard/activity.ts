@@ -1,5 +1,5 @@
 import type { components } from '@/api/types';
-import { STAGE_LABELS, TASK_STATUS_LABELS } from '@/features/dashboard/labels';
+import { STAGE_LABELS, TASK_STATUS_LABELS } from '@/lib/labels';
 
 type Activity = components['schemas']['ActivityResponseDto'];
 

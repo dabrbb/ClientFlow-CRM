@@ -23,7 +23,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
     // Tests must not depend on a developer's local frontend/.env (a clean checkout has none).
     env: { VITE_API_URL: 'http://api.test' },
   },
