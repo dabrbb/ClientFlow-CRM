@@ -44,3 +44,20 @@ describe('ActionNotice', () => {
     expect(html().split('aria-hidden="true"').length - 1).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('ActionNotice warning tone', () => {
+  it('a warning is an alert with its own colours and icon, distinct from success and error', () => {
+    const warning = html({ tone: 'warning', message: 'Could not confirm' });
+    expect(warning).toContain('role="alert"');
+    expect(warning).toContain('amber');
+    expect(warning).not.toContain('destructive/30');
+    expect(warning).not.toContain('emerald');
+    expect(html({ tone: 'error' })).not.toContain('amber');
+    expect(html({ tone: 'success' })).not.toContain('amber');
+  });
+
+  it('can carry an id so focus can be sent to it later', () => {
+    expect(html({ id: 'pool-notice' })).toContain('id="pool-notice"');
+    expect(html()).not.toContain(' id=');
+  });
+});

@@ -122,6 +122,26 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
           : sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
       }
 
+      // Like POST /clients: needs a token, answers 201 with the client built from the body.
+      if (req.method === 'POST' && url === '/clients') {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        let raw = '';
+        for await (const chunk of req) raw += String(chunk);
+        const body = JSON.parse(raw) as { name: string; email?: string; phone?: string };
+        return sendJson(res, 201, {
+          id: 77,
+          name: body.name,
+          email: body.email ?? null,
+          phone: body.phone ?? null,
+          status: 'LEAD',
+          deletedAt: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          userId: 1,
+        });
+      }
+
       // Like POST /clients/:id/claim: 404 for id 404, 409 for id 409, 500 for id 500, else 201.
       const claimParts = url.split('/');
       const isClaim =

@@ -7,6 +7,8 @@ type Schemas = components['schemas'];
 export type ClientStatus = Schemas['ClientStatus'];
 export type Client = Schemas['ClientResponseDto'];
 export type ClientsPage = Schemas['ClientsPageResponseDto'];
+// The body of POST /clients. Only the name is required; the status is always LEAD on the server.
+export type CreateClientBody = Schemas['CreateClientDto'];
 export type ClientSort = 'name' | 'createdAt';
 export type SortOrder = 'asc' | 'desc';
 
@@ -48,12 +50,32 @@ export function compactClientsQuery(query: ClientsListQuery): ClientsListQuery {
   return compact;
 }
 
+// What is sent when creating a client: every value trimmed, and an optional field that is blank
+// left out (the API rejects "" for the email and the phone). Safe to apply twice.
+export function compactCreateClientBody(body: CreateClientBody): CreateClientBody {
+  const compact: CreateClientBody = { name: body.name.trim() };
+  const email = body.email?.trim();
+  const phone = body.phone?.trim();
+  if (email) compact.email = email;
+  if (phone) compact.phone = phone;
+  return compact;
+}
+
 export function createClientsApi(client: AxiosInstance) {
   return {
     // One page of the clients the caller may see (a manager: their own; an admin: all active).
     async list(query: ClientsListQuery = {}, signal?: AbortSignal): Promise<ClientsPage> {
       const { data } = await client.get<ClientsPage>('/clients', {
         params: compactClientsQuery(query),
+        signal,
+      });
+      return data;
+    },
+
+    // Creates a client (ADMIN only; a manager gets 403). It starts in the pool. Not repeatable:
+    // the API does not check for duplicates, so sending the same body twice creates two clients.
+    async create(body: CreateClientBody, signal?: AbortSignal): Promise<Client> {
+      const { data } = await client.post<Client>('/clients', compactCreateClientBody(body), {
         signal,
       });
       return data;

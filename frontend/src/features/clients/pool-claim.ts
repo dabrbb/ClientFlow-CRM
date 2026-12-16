@@ -14,7 +14,7 @@ export interface ClaimNotice {
 const MAX_NAME = 60;
 
 // A client name comes from users: keep it from stretching the message.
-function shortName(name: string): string {
+export function shortName(name: string): string {
   const trimmed = name.trim();
   return trimmed.length > MAX_NAME ? `${trimmed.slice(0, MAX_NAME - 1)}…` : trimmed;
 }
