@@ -136,6 +136,7 @@ Read from `backend/.env` (copy `.env.example`) and validated at startup: the app
 | `JWT_REFRESH_SECRET` | yes | at least 16 characters |
 | `JWT_ACCESS_EXPIRES` | yes | lifetime of the access token: a number plus a unit (`ms`, `s`, `m`, `h`, `d`, `w`, `y`), for example `15m` |
 | `JWT_REFRESH_EXPIRES` | yes | lifetime of the refresh token, same format, for example `7d` |
+| `CORS_ORIGIN` | no | browser origins allowed to call the API: one exact origin or a comma-separated list, for example `http://localhost:5173`. Scheme, host and optional port only: no path, no trailing slash, no `*`. Unset or empty means CORS is off (browsers of other origins are not allowed). An invalid value stops the app at startup |
 
 ### The first admin
 

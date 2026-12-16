@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import { setupCors } from 'src/config/cors';
 import { setupSwagger } from 'src/swagger/setup-swagger';
 
 async function start() {
@@ -17,6 +18,7 @@ async function start() {
     }),
   );
 
+  setupCors(app);
   setupSwagger(app);
 
   await app.listen(process.env.PORT ?? 3000);

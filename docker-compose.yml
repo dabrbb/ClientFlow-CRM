@@ -60,6 +60,8 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
       JWT_ACCESS_EXPIRES: ${JWT_ACCESS_EXPIRES:-15m}
       JWT_REFRESH_EXPIRES: ${JWT_REFRESH_EXPIRES:-7d}
+      # Empty (the default) keeps CORS off; set exact origins such as http://localhost:5173.
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
     ports:
       - '${API_PORT:-3000}:3000'
     depends_on:

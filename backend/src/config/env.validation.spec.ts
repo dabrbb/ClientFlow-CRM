@@ -118,6 +118,40 @@ describe('validate', () => {
     });
   });
 
+  describe('CORS_ORIGIN', () => {
+    it.each([
+      'http://localhost:5173',
+      'http://localhost:5173,http://127.0.0.1:5173',
+      'https://crm.example.com',
+    ])('accepts "%s"', (origin) => {
+      expect(validate(withEnv({ CORS_ORIGIN: origin })).CORS_ORIGIN).toBe(origin);
+    });
+
+    it.each([undefined, '', '  '])('accepts %p, which leaves CORS off', (origin) => {
+      expect(() => validate(withEnv({ CORS_ORIGIN: origin }))).not.toThrow();
+    });
+
+    it.each([
+      '*',
+      'http://localhost:5173/',
+      'http://localhost:5173/app',
+      'localhost:5173',
+      'http://localhost:5173,*',
+      'http://localhost:5173,',
+      'ftp://localhost',
+    ])('rejects "%s"', (origin) => {
+      expect(() => validate(withEnv({ CORS_ORIGIN: origin }))).toThrow(/CORS_ORIGIN/);
+    });
+
+    it('names only CORS_ORIGIN when it is the only broken variable', () => {
+      const message = errorMessageOf(withEnv({ CORS_ORIGIN: '*' }));
+
+      expect(message).toContain('wildcard');
+      expect(message).not.toContain('DATABASE_URL');
+      expect(message).not.toContain('JWT_');
+    });
+  });
+
   describe('DATABASE_URL', () => {
     it.each(['postgresql://u:p@localhost:5432/db', 'postgres://u:p@localhost:5432/db'])(
       'accepts %s',

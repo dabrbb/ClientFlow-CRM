@@ -206,6 +206,7 @@ Open `.env` and replace **every** placeholder:
 | `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES` | no | `15m`, `7d` | Token lifetimes: a number plus a unit |
 | `NODE_ENV` | no | `production` | `production` turns the Swagger docs off. Set `development` to try the API in the browser (see [Swagger](#swagger)) |
 | `API_PORT` | no | `3000` | Host port of the API (the container always listens on 3000) |
+| `CORS_ORIGIN` | no | empty (CORS off) | Origin(s) of a browser app allowed to call the API, for example `http://localhost:5173`. Exact origins only, comma-separated, no `*`, no path. An invalid value stops the API at startup |
 
 `.env` is git-ignored: never commit it. The values for the database URL are assembled by Compose from the `POSTGRES_*` variables, so there is no `DATABASE_URL` to set here.
 
