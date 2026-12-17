@@ -6,11 +6,12 @@ import { client, clientsPage } from '@/test/fixtures';
 
 type Props = Parameters<typeof ArchivedContent>[0];
 const reload = vi.fn();
-const html = (resource: Partial<Props['resource']>, page = 1) =>
+const html = (resource: Partial<Props['resource']>, page = 1, restore?: Props['restore']) =>
   renderToStaticMarkup(
     <ArchivedContent
       page={page}
       onPage={vi.fn()}
+      restore={restore}
       resource={
         { status: 'success', data: null, error: null, reload, ...resource } as Props['resource']
       }
@@ -147,5 +148,53 @@ describe('ArchivedContent', () => {
     expect(flat(out)).toContain('Loading page 3…');
     expect(out).toContain('Old 2-1');
     expect(out).toContain('opacity-60');
+  });
+
+  describe('with Restore buttons', () => {
+    const control = (pendingId: number | null = null) => ({ pendingId, onRestore: vi.fn() });
+    const two = clientsPage([archived(1, 'Alpha'), archived(2, 'Beta')]);
+    const buttons = (out: string) => [
+      ...out.matchAll(/<button[^>]*aria-label="(Restor\w+) [^"]*"[^>]*>/g),
+    ];
+
+    it('adds an Actions column and one named Restore button per row', () => {
+      const out = html({ data: two }, 1, control());
+      const headers = [...out.matchAll(new RegExp('<th [^>]*>(.*?)</th>', 'g'))].map((m) => m[1]);
+      expect(headers).toEqual(['Name', 'Status', 'Archived', 'Added', 'Actions']);
+      expect(out).toContain('aria-label="Restore Alpha"');
+      expect(out).toContain('aria-label="Restore Beta"');
+      expect(buttons(out)).toHaveLength(2);
+      expect(buttons(out).every((m) => !m[0].includes('disabled=""'))).toBe(true);
+    });
+
+    it('without a control there are no buttons and no Actions column', () => {
+      const out = html({ data: two });
+      expect(out).not.toContain('Restore');
+      expect(out).not.toContain('Actions');
+    });
+
+    it('while one restore runs: that row says Restoring…, every button is off', () => {
+      const out = html({ data: two }, 1, control(2));
+      expect(out).toContain('Restoring…');
+      expect(out).toContain('aria-label="Restoring Beta"');
+      expect(out).toContain('aria-busy="true"');
+      expect(buttons(out)).toHaveLength(2);
+      expect(buttons(out).every((m) => m[0].includes('disabled=""'))).toBe(true);
+    });
+
+    it('keeps a hostile name in the button label as text', () => {
+      const out = html(
+        { data: clientsPage([archived(1, '<img src=x onerror=alert(1)>')]) },
+        1,
+        control(),
+      );
+      expect(out).not.toContain('<img');
+      expect(out).toContain('Restore &lt;img');
+    });
+
+    it('the loading skeleton has the Actions column too', () => {
+      const out = html({ status: 'loading' }, 1, control());
+      expect(out).toContain('Actions');
+    });
   });
 });

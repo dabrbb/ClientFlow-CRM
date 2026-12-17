@@ -104,6 +104,18 @@ export function createClientsApi(client: AxiosInstance) {
       return data;
     },
 
+    // Brings an archived client back (ADMIN only; a manager gets 403): POST with no body, 201 with the
+    // client's card. The same managers, deals, tasks and notes are visible again. 404 when no such
+    // client exists, 409 when it is not archived. Not repeatable: a second call after a success is a
+    // 409, so a lost answer must be checked against the archive before trying again.
+    async restore(id: number, signal?: AbortSignal): Promise<Client> {
+      if (!Number.isSafeInteger(id) || id < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      const { data } = await client.post<Client>(`/clients/${id}/restore`, undefined, { signal });
+      return data;
+    },
+
     // One client's full card. 404 for a client that is missing, archived or (for a manager) not
     // assigned to them: the API does not tell these apart. A bad id never becomes a request.
     async get(id: number, signal?: AbortSignal): Promise<Client> {

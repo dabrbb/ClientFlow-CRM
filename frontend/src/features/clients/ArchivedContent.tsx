@@ -1,5 +1,9 @@
 import { Button } from '@/components/ui/button';
-import { ArchivedTable, ArchivedTableSkeleton } from '@/features/clients/ArchivedTable';
+import {
+  ArchivedTable,
+  ArchivedTableSkeleton,
+  type ArchivedRestoreControl,
+} from '@/features/clients/ArchivedTable';
 import { ClientsPagination } from '@/features/clients/ClientsPagination';
 import { ListCard } from '@/features/clients/ListCard';
 import type { ClientsPage } from '@/lib/api/endpoints/clients';
@@ -14,10 +18,13 @@ export function ArchivedContent({
   resource,
   page,
   onPage,
+  restore,
 }: {
   resource: Pick<ApiResource<ClientsPage>, 'status' | 'data' | 'error' | 'reload'>;
   page: number;
   onPage: (page: number) => void;
+  /** The Restore buttons of the rows; without it the rows are plain text. */
+  restore?: ArchivedRestoreControl;
 }) {
   const refreshing = resource.status === 'loading' && resource.data !== null;
 
@@ -25,14 +32,14 @@ export function ArchivedContent({
     <ListCard
       resource={resource}
       loadingLabel="Loading archived clients"
-      skeleton={<ArchivedTableSkeleton />}
+      skeleton={<ArchivedTableSkeleton withActions={restore !== undefined} />}
     >
       {(data) => {
         if (data.data.length > 0) {
           return (
             <>
               <div className={cn('transition-opacity', refreshing && 'opacity-60')}>
-                <ArchivedTable clients={data.data} />
+                <ArchivedTable clients={data.data} restore={restore} />
               </div>
               <ClientsPagination
                 meta={data.meta}

@@ -1,3 +1,5 @@
+import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -20,14 +22,21 @@ const COLUMNS = {
   status: 'hidden w-28 sm:table-cell',
   archived: 'hidden w-32 sm:table-cell',
   added: 'hidden w-32 md:table-cell',
+  actions: 'w-[7.5rem] text-right',
 } as const;
+
+export interface ArchivedRestoreControl {
+  /** The client being restored right now, or null. While one is, every Restore button is off. */
+  pendingId: number | null;
+  onRestore: (client: Client) => void;
+}
 
 // `deletedAt` is null only for a client that is not archived, which this list never returns; a dash
 // stands in rather than a wrong date.
 const archivedOn = (client: Pick<Client, 'deletedAt'>) =>
   client.deletedAt ? formatDate(client.deletedAt) : '—';
 
-function Head() {
+function Head({ withActions }: { withActions: boolean }) {
   return (
     <TableHeader>
       <TableRow>
@@ -35,15 +44,47 @@ function Head() {
         <TableHead className={COLUMNS.status}>Status</TableHead>
         <TableHead className={COLUMNS.archived}>Archived</TableHead>
         <TableHead className={COLUMNS.added}>Added</TableHead>
+        {withActions && <TableHead className={COLUMNS.actions}>Actions</TableHead>}
       </TableRow>
     </TableHeader>
   );
 }
 
-export function ArchivedTable({ clients }: { clients: readonly Client[] }) {
+function RestoreButton({ client, restore }: { client: Client; restore: ArchivedRestoreControl }) {
+  const restoring = restore.pendingId === client.id;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={restore.pendingId !== null}
+      aria-busy={restoring}
+      aria-label={`${restoring ? 'Restoring' : 'Restore'} ${client.name}`}
+      onClick={() => restore.onRestore(client)}
+    >
+      {restoring ? (
+        <>
+          <Loader2 className="animate-spin" aria-hidden="true" />
+          Restoring…
+        </>
+      ) : (
+        'Restore'
+      )}
+    </Button>
+  );
+}
+
+// Without `restore` the rows are plain text.
+export function ArchivedTable({
+  clients,
+  restore,
+}: {
+  clients: readonly Client[];
+  restore?: ArchivedRestoreControl;
+}) {
   return (
     <Table className="table-fixed">
-      <Head />
+      <Head withActions={restore !== undefined} />
       <TableBody>
         {clients.map((client) => (
           <TableRow key={client.id}>
@@ -65,6 +106,11 @@ export function ArchivedTable({ clients }: { clients: readonly Client[] }) {
             <TableCell className={`${COLUMNS.added} text-muted-foreground`}>
               <span className="block truncate">{formatDate(client.createdAt)}</span>
             </TableCell>
+            {restore && (
+              <TableCell className={COLUMNS.actions}>
+                <RestoreButton client={client} restore={restore} />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
@@ -72,10 +118,16 @@ export function ArchivedTable({ clients }: { clients: readonly Client[] }) {
   );
 }
 
-export function ArchivedTableSkeleton({ rows = 10 }: { rows?: number }) {
+export function ArchivedTableSkeleton({
+  rows = 10,
+  withActions = false,
+}: {
+  rows?: number;
+  withActions?: boolean;
+}) {
   return (
     <Table className="table-fixed">
-      <Head />
+      <Head withActions={withActions} />
       <TableBody>
         {Array.from({ length: rows }, (_, index) => (
           <TableRow key={index}>
@@ -91,6 +143,11 @@ export function ArchivedTableSkeleton({ rows = 10 }: { rows?: number }) {
             <TableCell className={COLUMNS.added}>
               <Skeleton className="h-4 w-16" />
             </TableCell>
+            {withActions && (
+              <TableCell className={COLUMNS.actions}>
+                <Skeleton className="ml-auto h-7 w-16" />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

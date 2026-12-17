@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { client, clientsPage } from '@/test/fixtures';
 import { MAX_PAGE } from '@/features/clients/clients-query';
 import {
   ARCHIVED_PAGE_DEFAULTS,
+  isPastEnd,
+  lastPageOf,
   toArchivedApiParams,
   validateArchivedSearch,
 } from '@/features/clients/archived-query';
@@ -90,5 +93,22 @@ describe('toArchivedApiParams', () => {
     expect(
       toArchivedApiParams(validateArchivedSearch({ page: '-5', limit: '1000', search: 'x' })),
     ).toEqual({});
+  });
+});
+
+describe('isPastEnd', () => {
+  it('is true only for an empty page of a non-empty archive', () => {
+    expect(isPastEnd(clientsPage([], { page: 2, limit: 10, total: 10 }))).toBe(true);
+    expect(isPastEnd(clientsPage([client()], { page: 2, limit: 10, total: 11 }))).toBe(false);
+    expect(isPastEnd(clientsPage([], { page: 1, total: 0 }))).toBe(false);
+    expect(isPastEnd(null)).toBe(false);
+  });
+});
+
+describe('lastPageOf', () => {
+  it('is the last page that exists, and 1 for an empty archive', () => {
+    expect(lastPageOf(clientsPage([], { page: 2, limit: 10, total: 10 }).meta)).toBe(1);
+    expect(lastPageOf(clientsPage([], { page: 9, limit: 10, total: 53 }).meta)).toBe(6);
+    expect(lastPageOf(clientsPage([], { page: 1, total: 0 }).meta)).toBe(1);
   });
 });

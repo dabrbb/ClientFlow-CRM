@@ -185,6 +185,37 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
         });
       }
 
+      // Like POST /clients/:id/restore: 404 for id 404, 409 (not archived) for id 409, 403 for id 403,
+      // 500 for id 500, else 201 with the card.
+      const restoreOf = /^\/clients\/([0-9]+)\/restore$/.exec(url);
+      if (req.method === 'POST' && restoreOf) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        const id = Number(restoreOf[1]);
+        if (id === 404) return sendJson(res, 404, errorBody(404, 'Not Found', 'Client not found'));
+        if (id === 409)
+          return sendJson(res, 409, errorBody(409, 'Conflict', 'This client is not archived'));
+        if (id === 403)
+          return sendJson(res, 403, errorBody(403, 'Forbidden', 'Forbidden resource'));
+        if (id === 500)
+          return sendJson(
+            res,
+            500,
+            errorBody(500, 'Internal Server Error', 'Internal server error'),
+          );
+        return sendJson(res, 201, {
+          id,
+          name: 'Restored Ltd',
+          email: null,
+          phone: null,
+          status: 'ACTIVE',
+          deletedAt: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          userId: 1,
+        });
+      }
+
       // Like GET /clients/archived: only page and limit exist, anything else is a 400.
       if (url.startsWith('/clients/archived')) {
         if (!authorized(req))
