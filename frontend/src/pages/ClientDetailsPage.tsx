@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { ClientAccessLost } from '@/features/clients/ClientAccessLost';
 import { ClientDetailsContent, ClientNotFound } from '@/features/clients/ClientDetailsContent';
 import { EditableClientCard } from '@/features/clients/EditableClientCard';
 import { ClientManagersSection } from '@/features/clients/ClientManagersSection';
@@ -32,6 +33,9 @@ function ClientDetailsLoader({ id, list }: { id: number; list: ClientsPageParams
   // The client as the API returned it after a save: shown instead of the first load, with no
   // second request. The loader is keyed by id, so it never carries over to another client.
   const [saved, setSaved] = useState<Client | null>(null);
+  // A manager took themselves off this client: it is not theirs to open any more.
+  const [lost, setLost] = useState(false);
+  if (lost) return <ClientAccessLost back={<BackLink list={list} />} />;
   const shown = { ...resource, data: saved ?? resource.data };
   return (
     <>
@@ -42,7 +46,7 @@ function ClientDetailsLoader({ id, list }: { id: number; list: ClientsPageParams
       />
       {/* The loader is keyed by id, so another client never inherits this section's old list. */}
       {/* Mounted only once the client has loaded: a missing or failing client never asks for managers. */}
-      {shown.data !== null && <ClientManagersSection id={id} />}
+      {shown.data !== null && <ClientManagersSection id={id} onAccessLost={() => setLost(true)} />}
     </>
   );
 }

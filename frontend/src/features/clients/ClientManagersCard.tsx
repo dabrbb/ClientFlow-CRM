@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { UserMinus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ClientManager } from '@/lib/api/endpoints/clients';
 import { getErrorMessage, isApiError } from '@/lib/api/errors';
+import { removeButtonId } from '@/features/clients/remove-manager';
 import { formatDate } from '@/lib/format';
 import { ROLE_LABELS } from '@/lib/labels';
 import type { ApiResource } from '@/lib/use-api-resource';
@@ -22,18 +24,43 @@ function Heading({ action }: { action?: ReactNode }) {
   );
 }
 
-function ManagerRow({ manager }: { manager: ClientManager }) {
+export interface ManagerRemoval {
+  /** The signed-in user: their row gets a "You" mark. */
+  selfId: number | null;
+  /** True while a request runs: every Remove button waits. */
+  disabled: boolean;
+  onRemove: (manager: ClientManager) => void;
+}
+
+function ManagerRow({ manager, removal }: { manager: ClientManager; removal?: ManagerRemoval }) {
+  const self = removal?.selfId === manager.id;
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="min-w-0 text-sm font-medium break-words">{manager.name}</span>
+        {self && <span className="text-xs font-medium text-muted-foreground">(You)</span>}
         <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-600 ring-1 ring-slate-500/20 ring-inset">
           {ROLE_LABELS[manager.role] ?? manager.role}
         </span>
       </div>
-      <span className="text-sm text-muted-foreground">
-        Assigned {formatDate(manager.assignedAt)}
-      </span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="text-sm text-muted-foreground">
+          Assigned {formatDate(manager.assignedAt)}
+        </span>
+        {removal && (
+          <Button
+            id={removeButtonId(manager.id)}
+            variant="outline"
+            size="sm"
+            disabled={removal.disabled}
+            aria-label={`Remove ${manager.name}${self ? ' (you)' : ''}`}
+            onClick={() => removal.onRemove(manager)}
+          >
+            <UserMinus aria-hidden="true" />
+            Remove
+          </Button>
+        )}
+      </div>
     </li>
   );
 }
@@ -45,6 +72,7 @@ export function ClientManagersCard({
   isAdmin,
   action,
   notice,
+  removal,
 }: {
   resource: Pick<ApiResource<ClientManager[]>, 'status' | 'data' | 'error' | 'reload'>;
   isAdmin: boolean;
@@ -52,6 +80,8 @@ export function ClientManagersCard({
   action?: ReactNode;
   /** Between the heading and the list (the answer to the last action). */
   notice?: ReactNode;
+  /** Remove buttons on the rows; left out, the list is read-only. */
+  removal?: ManagerRemoval;
 }) {
   const { status, data, error, reload } = resource;
 
@@ -61,7 +91,7 @@ export function ClientManagersCard({
       data.length > 0 ? (
         <ul className="divide-y" aria-label="Assigned managers">
           {data.map((manager) => (
-            <ManagerRow key={manager.id} manager={manager} />
+            <ManagerRow key={manager.id} manager={manager} removal={removal} />
           ))}
         </ul>
       ) : (

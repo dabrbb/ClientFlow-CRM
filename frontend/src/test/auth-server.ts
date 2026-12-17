@@ -310,6 +310,39 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
         });
       }
 
+      // Like DELETE /clients/:id/managers/:userId: 404 for client 404 or user 404, 409 (open tasks)
+      // for user 409, 500 for user 500, else 204.
+      const removeFrom = /^\/clients\/([0-9]+)\/managers\/([0-9]+)$/.exec(url);
+      if (req.method === 'DELETE' && removeFrom) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        const userId = Number(removeFrom[2]);
+        if (removeFrom[1] === '404' || userId === 404)
+          return sendJson(
+            res,
+            404,
+            errorBody(404, 'Not Found', 'This user is not assigned to the client'),
+          );
+        if (userId === 409)
+          return sendJson(
+            res,
+            409,
+            errorBody(
+              409,
+              'Conflict',
+              'This manager still has 2 open tasks on this client. Hand them to another manager or close them first',
+            ),
+          );
+        if (userId === 500)
+          return sendJson(
+            res,
+            500,
+            errorBody(500, 'Internal Server Error', 'Internal server error'),
+          );
+        res.statusCode = 204;
+        return res.end();
+      }
+
       // Like GET /clients/:id/managers: 404 for id 404, 500 for id 500, [] for id 1 (the pool), else two.
       const managersOf = /^\/clients\/([^/?]+)\/managers$/.exec(url);
       if (req.method === 'GET' && managersOf) {

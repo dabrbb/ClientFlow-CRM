@@ -127,4 +127,41 @@ describe('ClientManagersCard', () => {
     const out = html({ data: [manager()] });
     expect(out).not.toContain('<button');
   });
+
+  it('without removal the rows have no Remove button and no You mark', () => {
+    const out = html({ data: [manager()] });
+    expect(out).not.toContain('Remove');
+    expect(out).not.toContain('(You)');
+  });
+
+  it('with removal: a Remove button per row, named, and (You) on the own row only', () => {
+    const out = renderToStaticMarkup(
+      <ClientManagersCard
+        isAdmin
+        resource={{
+          status: 'success',
+          data: [manager(), { ...manager(), id: 9, name: 'Boris Ivanov' }],
+          error: null,
+          reload,
+        }}
+        removal={{ selfId: 9, disabled: false, onRemove: () => undefined }}
+      />,
+    );
+    expect(out.match(/>Remove</g)).toHaveLength(2);
+    expect(out).toContain('aria-label="Remove Boris Ivanov (you)"');
+    expect(out).toContain(`aria-label="Remove ${manager().name}"`);
+    expect(out.match(/\(You\)/g)).toHaveLength(1);
+    expect(out).toContain('id="remove-manager-9"');
+  });
+
+  it('turns every Remove button off while a request runs', () => {
+    const out = renderToStaticMarkup(
+      <ClientManagersCard
+        isAdmin
+        resource={{ status: 'success', data: [manager()], error: null, reload }}
+        removal={{ selfId: null, disabled: true, onRemove: () => undefined }}
+      />,
+    );
+    expect(/<button[^>]*id="remove-manager-[^>]*>/.exec(out)?.[0]).toContain('disabled=""');
+  });
 });

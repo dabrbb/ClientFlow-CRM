@@ -150,6 +150,21 @@ export function createClientsApi(client: AxiosInstance) {
       return data;
     },
 
+    // Takes one manager off a client: DELETE /clients/:id/managers/:userId, 204 with no body. Any
+    // assigned manager or an admin may remove anyone, themselves and the last manager included (the
+    // client then returns to the pool). 404 when the client is not visible to the caller or the user
+    // is not assigned, 409 while that user has open tasks on the client's deals. Not repeatable: a
+    // second call after a success is a 404, so a lost answer must be checked against the list.
+    async removeManager(clientId: number, userId: number, signal?: AbortSignal): Promise<void> {
+      if (!Number.isSafeInteger(clientId) || clientId < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      if (!Number.isSafeInteger(userId) || userId < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid user id.' });
+      }
+      await client.delete(`/clients/${clientId}/managers/${userId}`, { signal });
+    },
+
     // Creates a client (ADMIN only; a manager gets 403). It starts in the pool. Not repeatable:
     // the API does not check for duplicates, so sending the same body twice creates two clients.
     async create(body: CreateClientBody, signal?: AbortSignal): Promise<Client> {
