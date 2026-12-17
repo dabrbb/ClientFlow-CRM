@@ -12,6 +12,9 @@ export type ClientManager = Schemas['ClientManagerResponseDto'];
 export type ClientsPage = Schemas['ClientsPageResponseDto'];
 // The body of POST /clients. Only the name is required; the status is always LEAD on the server.
 export type CreateClientBody = Schemas['CreateClientDto'];
+// The body of PATCH /clients/:id: every key optional. A missing key leaves the field alone; `null`
+// (email, phone) clears it; the name cannot be null.
+export type UpdateClientBody = Schemas['UpdateClientDto'];
 export type ClientSort = 'name' | 'createdAt';
 export type SortOrder = 'asc' | 'desc';
 
@@ -64,6 +67,20 @@ export function compactCreateClientBody(body: CreateClientBody): CreateClientBod
   return compact;
 }
 
+// What is sent when changing a client: only the keys given, strings trimmed, and a blank email or
+// phone turned into null (the API refuses "" and clears the field on null). A key that is missing
+// stays missing: it is never turned into null. Anything that is not name, email or phone is dropped.
+// Safe to apply twice.
+export function compactUpdateClientBody(body: UpdateClientBody): UpdateClientBody {
+  const compact: UpdateClientBody = {};
+  if (body.name !== undefined) compact.name = body.name.trim();
+  if (body.email !== undefined)
+    compact.email = body.email === null ? null : body.email.trim() || null;
+  if (body.phone !== undefined)
+    compact.phone = body.phone === null ? null : body.phone.trim() || null;
+  return compact;
+}
+
 export function createClientsApi(client: AxiosInstance) {
   return {
     // One page of the clients the caller may see (a manager: their own; an admin: all active).
@@ -92,6 +109,21 @@ export function createClientsApi(client: AxiosInstance) {
         throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
       }
       const { data } = await client.get<ClientManager[]>(`/clients/${id}/managers`, { signal });
+      return data;
+    },
+
+    // Changes the given fields of a client and returns the whole updated card. PATCH: a field left
+    // out is untouched. Sending the same values again gives the same result, so a retry is safe.
+    // An empty body never leaves this function (the API answers 400 for it).
+    async update(id: number, body: UpdateClientBody, signal?: AbortSignal): Promise<Client> {
+      if (!Number.isSafeInteger(id) || id < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      const compact = compactUpdateClientBody(body);
+      if (Object.keys(compact).length === 0) {
+        throw new ApiError({ kind: 'validation', message: 'There is nothing to update.' });
+      }
+      const { data } = await client.patch<Client>(`/clients/${id}`, compact, { signal });
       return data;
     },
 

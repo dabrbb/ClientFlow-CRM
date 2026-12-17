@@ -60,6 +60,25 @@ describe('shownErrors', () => {
   });
 });
 
+describe('shownErrors with "only"', () => {
+  const all = { ...base, submitted: true };
+
+  it('checks every field when "only" is not given', () => {
+    expect(Object.keys(shownErrors(all)).sort()).toEqual(['email', 'name', 'phone']);
+  });
+
+  it('checks only the listed fields locally', () => {
+    expect(Object.keys(shownErrors({ ...all, only: ['email'] }))).toEqual(['email']);
+    expect(shownErrors({ ...all, only: [] })).toEqual({});
+  });
+
+  it('still shows what the API said about a field that is not listed', () => {
+    expect(shownErrors({ ...all, only: [], server: { phone: 'From API' } })).toEqual({
+      phone: 'From API',
+    });
+  });
+});
+
 describe('firstErrorField', () => {
   it('is the first wrong field in the order of the form', () => {
     expect(firstErrorField({ phone: 'x', email: 'y' })).toBe('email');

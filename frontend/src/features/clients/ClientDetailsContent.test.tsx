@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { ClientDetailsContent, ClientNotFound } from '@/features/clients/ClientDetailsContent';
+import {
+  ClientCard,
+  ClientDetailsContent,
+  ClientNotFound,
+} from '@/features/clients/ClientDetailsContent';
 import { ApiError } from '@/lib/api/errors';
 import { client } from '@/test/fixtures';
 
@@ -87,6 +91,30 @@ describe('ClientDetailsContent', () => {
     expect(out).toContain('Old Name');
     expect(out).toContain('aria-busy="true"');
     expect(out).not.toContain('Loading client');
+  });
+
+  it('draws a loaded client with the card the page gives, and plain by default', () => {
+    const out = renderToStaticMarkup(
+      <ClientDetailsContent
+        back={BACK}
+        resource={{ status: 'success', data: client({ name: 'Acme' }), error: null, reload }}
+        renderCard={(c) => <p>custom {c.name}</p>}
+      />,
+    );
+    expect(out).toContain('custom Acme');
+    expect(out).not.toContain('Last updated');
+    expect(html({ data: client({ name: 'Acme' }) })).toContain('Last updated');
+  });
+
+  it('puts the card action (Edit) next to the name, and shows the status without a way to change it', () => {
+    const out = renderToStaticMarkup(
+      <ClientCard client={client({ status: 'ACTIVE' })} action={<button>Edit</button>} />,
+    );
+    expect(out).toContain('<button>Edit</button>');
+    expect(out).toContain('Active');
+    expect(out).not.toContain('<select');
+    expect(out).not.toContain('<input');
+    expect(renderToStaticMarkup(<ClientCard client={client()} />)).not.toContain('<button');
   });
 
   it('renders the not-found card alone (an id that cannot exist)', () => {

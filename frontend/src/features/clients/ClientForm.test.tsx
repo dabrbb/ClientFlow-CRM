@@ -142,4 +142,49 @@ describe('ClientForm', () => {
     const names = [...html().matchAll(/<input [^>]*name="([^"]+)"/g)].map((m) => m[1]);
     expect(names).toEqual(['name', 'email', 'phone']);
   });
+
+  describe('as the edit form', () => {
+    const IDS = {
+      name: 'edit-client-name',
+      email: 'edit-client-email',
+      phone: 'edit-client-phone',
+    };
+
+    it('uses its own ids, so it never shares them with the new-client form', () => {
+      const out = html({ ids: IDS });
+      for (const id of Object.values(IDS)) {
+        expect(out).toContain(`for="${id}"`);
+        expect(input(out, id)).not.toBe('');
+      }
+      expect(out).not.toContain('create-client-');
+      expect(input(html({ ids: IDS, errors: { email: 'Bad' } }), IDS.email)).toContain(
+        `aria-describedby="${IDS.email}-hint ${IDS.email}-error"`,
+      );
+    });
+
+    it('can replace a hint, and the others keep theirs', () => {
+      const out = html({ hints: { email: 'Clear it to remove the email.' } });
+      expect(out).toContain('Clear it to remove the email.');
+      expect(out).toContain('Required, 2 to 100 characters.');
+    });
+
+    it('has its own button texts and a submit that is off while nothing changed', () => {
+      const idle = html({
+        submitLabel: 'Save changes',
+        pendingLabel: 'Saving…',
+        submitDisabled: true,
+      });
+      expect(idle).toMatch(/<button[^>]*type="submit"[^>]*disabled=""[^>]*>Save changes<\/button>/);
+      const sending = html({ submitLabel: 'Save changes', pendingLabel: 'Saving…', pending: true });
+      expect(sending).toContain('Saving…');
+      expect(sending).not.toContain('Save changes');
+      const ready = html({ submitLabel: 'Save changes' });
+      expect(ready).not.toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+    });
+
+    it('keeps the new-client texts by default', () => {
+      expect(html()).toContain('Create client');
+      expect(html({ pending: true })).toContain('Creating…');
+    });
+  });
 });

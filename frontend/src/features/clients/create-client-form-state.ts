@@ -20,12 +20,17 @@ export function shownErrors(input: {
   touched: TouchedFields;
   submitted: boolean;
   server: ClientFormErrors;
+  /** Check only these fields locally (the edit form: fields the user did not change are left alone). */
+  only?: readonly ClientFormField[];
 }): ClientFormErrors {
   const local = validateClientForm(input.values);
   const shown: ClientFormErrors = {};
   for (const field of FIELD_ORDER) {
     const message =
-      input.server[field] ?? (input.touched[field] || input.submitted ? local[field] : undefined);
+      input.server[field] ??
+      ((input.touched[field] || input.submitted) && (!input.only || input.only.includes(field))
+        ? local[field]
+        : undefined);
     if (message) shown[field] = message;
   }
   return shown;

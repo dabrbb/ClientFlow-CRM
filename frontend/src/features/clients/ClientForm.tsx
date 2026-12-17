@@ -9,12 +9,7 @@ import type {
   ClientFormField,
   ClientFormValues,
 } from '@/features/clients/client-form';
-import {
-  FIELD_IDS,
-  FIELD_ORDER,
-  errorId,
-  hintId,
-} from '@/features/clients/create-client-form-state';
+import { FIELD_IDS, FIELD_ORDER } from '@/features/clients/create-client-form-state';
 
 const FIELD_COPY: Record<
   ClientFormField,
@@ -42,7 +37,7 @@ const FIELD_COPY: Record<
   },
 };
 
-// The fields and buttons of the "New client" form. It holds no state: everything comes in as
+// The fields and buttons of the client form (new client, edit client). It holds no state: everything comes in as
 // props, so every state (empty, errors, sending, an answer from the API) renders on its own.
 export function ClientForm({
   values,
@@ -56,6 +51,11 @@ export function ClientForm({
   onSubmit,
   onCancel,
   onDismissNotice,
+  ids = FIELD_IDS,
+  hints,
+  submitLabel = 'Create client',
+  pendingLabel = 'Creating…',
+  submitDisabled = false,
 }: {
   values: ClientFormValues;
   /** Only the errors that are to be shown (see shownErrors). */
@@ -71,6 +71,14 @@ export function ClientForm({
   onSubmit: () => void;
   onCancel: () => void;
   onDismissNotice: () => void;
+  /** Input ids, so two forms on one page never share them (default: the new-client form's). */
+  ids?: Record<ClientFormField, string>;
+  /** Replaces the hint under a field. */
+  hints?: Partial<Record<ClientFormField, string>>;
+  submitLabel?: string;
+  pendingLabel?: string;
+  /** The submit button is off while there is nothing to send (it is always off while sending). */
+  submitDisabled?: boolean;
 }) {
   return (
     <form
@@ -89,11 +97,13 @@ export function ClientForm({
       {FIELD_ORDER.map((field) => {
         const copy = FIELD_COPY[field];
         const error = errors[field];
+        const hintDomId = `${ids[field]}-hint`;
+        const errorDomId = `${ids[field]}-error`;
         return (
           <div key={field} className="grid gap-1.5">
-            <Label htmlFor={FIELD_IDS[field]}>{copy.label}</Label>
+            <Label htmlFor={ids[field]}>{copy.label}</Label>
             <Input
-              id={FIELD_IDS[field]}
+              id={ids[field]}
               ref={fieldRef(field)}
               name={field}
               type={copy.type}
@@ -104,15 +114,15 @@ export function ClientForm({
               required={field === 'name'}
               aria-required={field === 'name' ? true : undefined}
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? `${hintId(field)} ${errorId(field)}` : hintId(field)}
+              aria-describedby={error ? `${hintDomId} ${errorDomId}` : hintDomId}
               onChange={(event) => onChange(field, event.target.value)}
               onBlur={() => onBlur(field)}
             />
-            <p id={hintId(field)} className="text-xs text-muted-foreground">
-              {copy.hint}
+            <p id={hintDomId} className="text-xs text-muted-foreground">
+              {hints?.[field] ?? copy.hint}
             </p>
             {error && (
-              <p id={errorId(field)} className="text-sm text-destructive">
+              <p id={errorDomId} className="text-sm text-destructive">
                 {error}
               </p>
             )}
@@ -124,14 +134,14 @@ export function ClientForm({
         <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={pending} aria-busy={pending}>
+        <Button type="submit" disabled={pending || submitDisabled} aria-busy={pending}>
           {pending ? (
             <>
               <Loader2 className="animate-spin" aria-hidden="true" />
-              Creating…
+              {pendingLabel}
             </>
           ) : (
-            'Create client'
+            submitLabel
           )}
         </Button>
       </div>

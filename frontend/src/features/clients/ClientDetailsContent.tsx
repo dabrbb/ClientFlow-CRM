@@ -69,15 +69,18 @@ export function ClientDetailsSkeleton() {
   );
 }
 
-export function ClientCard({ client }: { client: Client }) {
+export function ClientCard({ client, action }: { client: Client; action?: ReactNode }) {
   return (
     <Card>
       <CardContent className="grid gap-6">
-        <div className="grid min-w-0 gap-2">
-          <h2 className="text-lg font-semibold break-words">{client.name}</h2>
-          <div>
-            <StatusBadge status={client.status} />
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="grid min-w-0 gap-2">
+            <h2 className="text-lg font-semibold break-words">{client.name}</h2>
+            <div>
+              <StatusBadge status={client.status} />
+            </div>
           </div>
+          {action}
         </div>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Field label="Email">
@@ -100,19 +103,18 @@ export function ClientCard({ client }: { client: Client }) {
 export function ClientDetailsContent({
   resource,
   back,
+  renderCard = (client) => <ClientCard client={client} />,
 }: {
   resource: Pick<ApiResource<Client>, 'status' | 'data' | 'error' | 'reload'>;
   /** The "Back to clients" link, passed in so this component needs no router. */
   back: ReactNode;
+  /** How a loaded client is drawn (the page adds the Edit button); a plain card by default. */
+  renderCard?: (client: Client) => ReactNode;
 }) {
   const { status, data, error, reload } = resource;
 
   if (data !== null) {
-    return (
-      <div aria-busy={status === 'loading'}>
-        <ClientCard client={data} />
-      </div>
-    );
+    return <div aria-busy={status === 'loading'}>{renderCard(data)}</div>;
   }
   if (status === 'error') {
     if (isApiError(error) && error.kind === 'not_found') return <ClientNotFound back={back} />;

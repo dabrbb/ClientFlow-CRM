@@ -213,6 +213,53 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
         });
       }
 
+      // Like PATCH /clients/:id: 404 for id 404, 403 for id 403, 500 for id 500, 400 for an empty
+      // body or a name/email the API would refuse, else the client with the given fields applied.
+      const patched = /^\/clients\/([0-9]+)$/.exec(url);
+      if (req.method === 'PATCH' && patched) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        let raw = '';
+        for await (const chunk of req) raw += String(chunk);
+        const id = patched[1] ?? '';
+        if (id === '404')
+          return sendJson(res, 404, errorBody(404, 'Not Found', 'Client not found'));
+        if (id === '403') return sendJson(res, 403, errorBody(403, 'Forbidden', 'Forbidden'));
+        if (id === '500')
+          return sendJson(
+            res,
+            500,
+            errorBody(500, 'Internal Server Error', 'Internal server error'),
+          );
+        const body = JSON.parse(raw || '{}') as { name?: string; email?: string | null };
+        if (Object.keys(body).length === 0) {
+          return sendJson(
+            res,
+            400,
+            errorBody(400, 'Bad Request', 'Request body must contain at least one field to update'),
+          );
+        }
+        if (typeof body.name === 'string' && body.name.length < 2) {
+          return sendJson(
+            res,
+            400,
+            errorBody(400, 'Bad Request', ['name must be longer than or equal to 2 characters']),
+          );
+        }
+        return sendJson(res, 200, {
+          id: Number(id),
+          name: 'Detail Ltd',
+          email: 'old@detail.com',
+          phone: '+34 600 000 000',
+          status: 'LEAD',
+          deletedAt: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-09T00:00:00.000Z',
+          userId: 1,
+          ...body,
+        });
+      }
+
       // Like GET /clients/:id/managers: 404 for id 404, 500 for id 500, [] for id 1 (the pool), else two.
       const managersOf = /^\/clients\/([^/?]+)\/managers$/.exec(url);
       if (req.method === 'GET' && managersOf) {
