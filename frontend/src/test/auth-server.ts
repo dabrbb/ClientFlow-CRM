@@ -185,6 +185,25 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
         });
       }
 
+      // Like DELETE /clients/:id (archive): 404 for id 404, 403 for id 403, 500 for id 500, else 204.
+      const archiveOf = /^\/clients\/([0-9]+)$/.exec(url);
+      if (req.method === 'DELETE' && archiveOf) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        const id = Number(archiveOf[1]);
+        if (id === 404) return sendJson(res, 404, errorBody(404, 'Not Found', 'Client not found'));
+        if (id === 403)
+          return sendJson(res, 403, errorBody(403, 'Forbidden', 'Forbidden resource'));
+        if (id === 500)
+          return sendJson(
+            res,
+            500,
+            errorBody(500, 'Internal Server Error', 'Internal server error'),
+          );
+        res.statusCode = 204;
+        return res.end();
+      }
+
       // Like POST /clients/:id/restore: 404 for id 404, 409 (not archived) for id 409, 403 for id 403,
       // 500 for id 500, else 201 with the card.
       const restoreOf = /^\/clients\/([0-9]+)\/restore$/.exec(url);

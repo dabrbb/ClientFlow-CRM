@@ -104,6 +104,17 @@ export function createClientsApi(client: AxiosInstance) {
       return data;
     },
 
+    // Archives a client: DELETE /clients/:id, 204 with no body (ADMIN only; a manager gets 403). Only
+    // `deletedAt` is set: the managers, deals, tasks and notes are kept and come back with a restore.
+    // 404 when the client is missing or already archived. Not repeatable: a second call after a
+    // success is a 404, so a lost answer must be checked with a read before trying again.
+    async archive(id: number, signal?: AbortSignal): Promise<void> {
+      if (!Number.isSafeInteger(id) || id < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      await client.delete(`/clients/${id}`, { signal });
+    },
+
     // Brings an archived client back (ADMIN only; a manager gets 403): POST with no body, 201 with the
     // client's card. The same managers, deals, tasks and notes are visible again. 404 when no such
     // client exists, 409 when it is not archived. Not repeatable: a second call after a success is a
