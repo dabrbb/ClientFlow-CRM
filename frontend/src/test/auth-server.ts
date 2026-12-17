@@ -185,6 +185,34 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
         });
       }
 
+      // Like GET /clients/archived: only page and limit exist, anything else is a 400.
+      if (url.startsWith('/clients/archived')) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        const query = new URL(url, 'http://x').searchParams;
+        const unknown = [...query.keys()].filter((key) => key !== 'page' && key !== 'limit');
+        if (unknown.length > 0) {
+          return sendJson(
+            res,
+            400,
+            errorBody(
+              400,
+              'Bad Request',
+              unknown.map((key) => `property ${key} should not exist`),
+            ),
+          );
+        }
+        return sendJson(res, 200, {
+          data: [],
+          meta: {
+            page: Number(query.get('page') ?? 1),
+            limit: Number(query.get('limit') ?? 10),
+            total: 0,
+            pages: 0,
+          },
+        });
+      }
+
       // Like GET /clients/pool: only page and limit exist, anything else is a 400.
       if (url.startsWith('/clients/pool')) {
         if (!authorized(req))

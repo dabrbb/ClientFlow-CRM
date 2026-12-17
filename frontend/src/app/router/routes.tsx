@@ -17,6 +17,12 @@ import {
   validateClientsSearch,
   type ClientsPageParams,
 } from '@/features/clients/clients-query';
+import { ArchivedPage } from '@/pages/ArchivedPage';
+import {
+  ARCHIVED_PAGE_DEFAULTS,
+  validateArchivedSearch,
+  type ArchivedPageParams,
+} from '@/features/clients/archived-query';
 import { RequireRole } from '@/components/auth/RequireRole';
 import { authStore } from '@/lib/auth/auth';
 import { sanitizeRedirect, validateLoginSearch } from '@/lib/auth/safe-redirect';
@@ -106,6 +112,21 @@ const poolRoute = createRoute({
   search: { middlewares: [stripSearchParams(POOL_PAGE_DEFAULTS)] },
   component: PoolPage,
 });
+// ADMIN only, and a sibling of /clients/pool: /clients/archived is its own path, not a client id.
+const archivedRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'clients/archived',
+  // Only the page and its size: the API has no search, filter or sort for the archive.
+  validateSearch: (
+    search: Partial<Record<keyof ArchivedPageParams, unknown>> & SearchSchemaInput,
+  ) => validateArchivedSearch(search),
+  search: { middlewares: [stripSearchParams(ARCHIVED_PAGE_DEFAULTS)] },
+  component: () => (
+    <RequireRole role="ADMIN">
+      <ArchivedPage />
+    </RequireRole>
+  ),
+});
 // One client. The search is the state of the list it was opened from (the same keys as /clients), so
 // the way back restores that list; defaults are left out. The id is checked by the page, not here:
 // a bad id is shown as "Client not found" inside the layout, with no API request.
@@ -153,6 +174,7 @@ export const routeTree = rootRoute.addChildren([
     dashboardRoute,
     clientsRoute,
     poolRoute,
+    archivedRoute,
     clientDetailsRoute,
     dealsRoute,
     tasksRoute,

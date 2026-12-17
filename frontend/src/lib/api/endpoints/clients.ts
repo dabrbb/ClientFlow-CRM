@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import type { components } from '@/api/types';
 import { apiClient } from '@/lib/api/client';
+import { compactPoolQuery, type PoolListQuery } from '@/lib/api/endpoints/pool';
 import { ApiError } from '@/lib/api/errors';
 
 type Schemas = components['schemas'];
@@ -87,6 +88,17 @@ export function createClientsApi(client: AxiosInstance) {
     async list(query: ClientsListQuery = {}, signal?: AbortSignal): Promise<ClientsPage> {
       const { data } = await client.get<ClientsPage>('/clients', {
         params: compactClientsQuery(query),
+        signal,
+      });
+      return data;
+    },
+
+    // One page of the archive, newest archived first (the order is fixed by the API). ADMIN only: a
+    // manager gets 403. Only page and limit exist (the same defaults as the pool); anything else is
+    // a 400, so nothing else is ever sent. Every item carries its `deletedAt`.
+    async listArchived(query: PoolListQuery = {}, signal?: AbortSignal): Promise<ClientsPage> {
+      const { data } = await client.get<ClientsPage>('/clients/archived', {
+        params: compactPoolQuery(query),
         signal,
       });
       return data;
