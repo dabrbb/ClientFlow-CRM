@@ -23,3 +23,8 @@ export const CLIENT_STATUS_LABELS: Record<Schemas['ClientStatus'], string> = {
   INACTIVE: 'Inactive',
   LOST: 'Lost',
 };
+
+export const ROLE_LABELS: Record<Schemas['Role'], string> = {
+  ADMIN: 'Admin',
+  MANAGER: 'Manager',
+};

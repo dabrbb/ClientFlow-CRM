@@ -7,6 +7,8 @@ type Schemas = components['schemas'];
 
 export type ClientStatus = Schemas['ClientStatus'];
 export type Client = Schemas['ClientResponseDto'];
+// A user assigned to a client: id, name, role and when. The API gives no email here.
+export type ClientManager = Schemas['ClientManagerResponseDto'];
 export type ClientsPage = Schemas['ClientsPageResponseDto'];
 // The body of POST /clients. Only the name is required; the status is always LEAD on the server.
 export type CreateClientBody = Schemas['CreateClientDto'];
@@ -80,6 +82,16 @@ export function createClientsApi(client: AxiosInstance) {
         throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
       }
       const { data } = await client.get<Client>(`/clients/${id}`, { signal });
+      return data;
+    },
+
+    // The users assigned to a client, oldest assignment first. Empty for a client in the pool (only
+    // an admin can open one). Same visibility as get(): 404 when the caller may not see the client.
+    async managers(id: number, signal?: AbortSignal): Promise<ClientManager[]> {
+      if (!Number.isSafeInteger(id) || id < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      const { data } = await client.get<ClientManager[]>(`/clients/${id}/managers`, { signal });
       return data;
     },
 

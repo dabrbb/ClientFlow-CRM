@@ -1,9 +1,11 @@
 import { ArrowLeft } from 'lucide-react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { ClientDetailsContent, ClientNotFound } from '@/features/clients/ClientDetailsContent';
+import { ClientManagersCard } from '@/features/clients/ClientManagersCard';
 import { parseClientId } from '@/features/clients/client-id';
 import type { ClientsPageParams } from '@/features/clients/clients-query';
 import { clientsApi } from '@/lib/api/endpoints/clients';
+import { useAuth } from '@/lib/auth/use-auth';
 import { useApiResource } from '@/lib/use-api-resource';
 
 // A route API instead of importing the route: the route file imports this page.
@@ -24,9 +26,24 @@ function BackLink({ list }: { list: ClientsPageParams }) {
   );
 }
 
+// Mounted only once the client has loaded, so its request starts then: a client that is missing,
+// not visible or failing never causes a managers request. It has its own state, so a failure here
+// stays inside its card.
+function ClientManagersSection({ id }: { id: number }) {
+  const { user } = useAuth();
+  const managers = useApiResource((signal) => clientsApi.managers(id, signal), id);
+  return <ClientManagersCard resource={managers} isAdmin={user?.role === 'ADMIN'} />;
+}
+
 function ClientDetailsLoader({ id, list }: { id: number; list: ClientsPageParams }) {
   const resource = useApiResource((signal) => clientsApi.get(id, signal), id);
-  return <ClientDetailsContent resource={resource} back={<BackLink list={list} />} />;
+  return (
+    <>
+      <ClientDetailsContent resource={resource} back={<BackLink list={list} />} />
+      {/* The loader is keyed by id, so another client never inherits this section's old list. */}
+      {resource.data !== null && <ClientManagersSection id={id} />}
+    </>
+  );
 }
 
 export function ClientDetailsPage() {

@@ -213,6 +213,49 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
         });
       }
 
+      // Like GET /clients/:id/managers: 404 for id 404, 500 for id 500, [] for id 1 (the pool), else two.
+      const managersOf = /^\/clients\/([^/?]+)\/managers$/.exec(url);
+      if (req.method === 'GET' && managersOf) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        const id = managersOf[1] ?? '';
+        if (!Array.from(id).every((ch) => ch >= '0' && ch <= '9')) {
+          return sendJson(
+            res,
+            400,
+            errorBody(400, 'Bad Request', 'Validation failed (numeric string is expected)'),
+          );
+        }
+        if (id === '404')
+          return sendJson(res, 404, errorBody(404, 'Not Found', 'Client not found'));
+        if (id === '500')
+          return sendJson(
+            res,
+            500,
+            errorBody(500, 'Internal Server Error', 'Internal server error'),
+          );
+        return sendJson(
+          res,
+          200,
+          id === '1'
+            ? []
+            : [
+                {
+                  id: 3,
+                  name: 'Anna Petrova',
+                  role: 'MANAGER',
+                  assignedAt: '2026-12-01T00:00:00.000Z',
+                },
+                {
+                  id: 1,
+                  name: 'Root Admin',
+                  role: 'ADMIN',
+                  assignedAt: '2026-12-02T00:00:00.000Z',
+                },
+              ],
+        );
+      }
+
       // Like GET /clients/:id: 400 for a non-numeric id, 404 for id 404, 500 for id 500, else a client.
       const oneClient = /^\/clients\/([^/?]+)$/.exec(url);
       if (req.method === 'GET' && oneClient) {
