@@ -108,4 +108,23 @@ describe('ClientManagersCard', () => {
     expect(out).not.toContain('<img');
     expect(out).toContain('&lt;img');
   });
+
+  it('puts the action next to the heading and the notice above the list', () => {
+    const out = renderToStaticMarkup(
+      <ClientManagersCard
+        isAdmin
+        resource={{ status: 'success', data: [manager()], error: null, reload }}
+        action={<button>Add manager</button>}
+        notice={<p>Anna was added.</p>}
+      />,
+    );
+    expect(out.indexOf('Assigned managers')).toBeLessThan(out.indexOf('Add manager'));
+    expect(out.indexOf('Add manager')).toBeLessThan(out.indexOf('Anna was added.'));
+    expect(out.indexOf('Anna was added.')).toBeLessThan(out.indexOf('Anna Petrova'));
+  });
+
+  it('shows neither when none are given', () => {
+    const out = html({ data: [manager()] });
+    expect(out).not.toContain('<button');
+  });
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,8 +13,13 @@ export const POOL_TEXT = 'Unassigned — in the pool';
 // the text stays neutral and says nothing about the pool.
 export const NO_MANAGERS_TEXT = 'No managers are assigned to this client.';
 
-function Heading() {
-  return <h3 className="text-base font-medium">Assigned managers</h3>;
+function Heading({ action }: { action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <h3 className="text-base font-medium">Assigned managers</h3>
+      {action}
+    </div>
+  );
 }
 
 function ManagerRow({ manager }: { manager: ClientManager }) {
@@ -37,9 +43,15 @@ function ManagerRow({ manager }: { manager: ClientManager }) {
 export function ClientManagersCard({
   resource,
   isAdmin,
+  action,
+  notice,
 }: {
   resource: Pick<ApiResource<ClientManager[]>, 'status' | 'data' | 'error' | 'reload'>;
   isAdmin: boolean;
+  /** Next to the heading (the Add manager button). */
+  action?: ReactNode;
+  /** Between the heading and the list (the answer to the last action). */
+  notice?: ReactNode;
 }) {
   const { status, data, error, reload } = resource;
 
@@ -83,7 +95,8 @@ export function ClientManagersCard({
   return (
     <Card aria-busy={status === 'loading'}>
       <CardContent className="grid gap-4">
-        <Heading />
+        <Heading action={action} />
+        {notice}
         {body}
       </CardContent>
     </Card>

@@ -127,6 +127,29 @@ export function createClientsApi(client: AxiosInstance) {
       return data;
     },
 
+    // Assigns a user to a client. Any manager of the client or an admin may; the user can be anyone,
+    // an admin included. 201 returns the new link. 409 when the user is already assigned, 404 when
+    // the client is not visible to the caller or the user does not exist. Not repeatable: sending it
+    // twice gives a 409, so a lost answer must be checked against the list before trying again.
+    async addManager(
+      clientId: number,
+      userId: number,
+      signal?: AbortSignal,
+    ): Promise<ClientManager> {
+      if (!Number.isSafeInteger(clientId) || clientId < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      if (!Number.isSafeInteger(userId) || userId < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid user id.' });
+      }
+      const { data } = await client.post<ClientManager>(
+        `/clients/${clientId}/managers`,
+        { userId },
+        { signal },
+      );
+      return data;
+    },
+
     // Creates a client (ADMIN only; a manager gets 403). It starts in the pool. Not repeatable:
     // the API does not check for duplicates, so sending the same body twice creates two clients.
     async create(body: CreateClientBody, signal?: AbortSignal): Promise<Client> {

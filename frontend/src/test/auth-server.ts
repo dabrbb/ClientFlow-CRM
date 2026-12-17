@@ -260,6 +260,56 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
         });
       }
 
+      // Like GET /users/colleagues: any signed-in user, id, name and role only.
+      if (req.method === 'GET' && url === '/users/colleagues') {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        return sendJson(res, 200, [
+          { id: 3, name: 'Anna Petrova', role: 'MANAGER' },
+          { id: 4, name: 'Boris Ivanov', role: 'MANAGER' },
+          { id: 1, name: 'Root Admin', role: 'ADMIN' },
+        ]);
+      }
+
+      // Like POST /clients/:id/managers: 404 for client 404 or user 404, 409 for user 409, 500 for
+      // user 500, 400 for a userId that is not a positive whole number, else 201 with the new link.
+      const addTo = /^\/clients\/([0-9]+)\/managers$/.exec(url);
+      if (req.method === 'POST' && addTo) {
+        if (!authorized(req))
+          return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
+        let raw = '';
+        for await (const chunk of req) raw += String(chunk);
+        const body = JSON.parse(raw || '{}') as { userId?: unknown };
+        const userId = body.userId;
+        if (typeof userId !== 'number' || !Number.isInteger(userId) || userId < 1) {
+          return sendJson(
+            res,
+            400,
+            errorBody(400, 'Bad Request', ['userId must be a positive number']),
+          );
+        }
+        if (addTo[1] === '404' || userId === 404)
+          return sendJson(res, 404, errorBody(404, 'Not Found', 'User not found'));
+        if (userId === 409)
+          return sendJson(
+            res,
+            409,
+            errorBody(409, 'Conflict', 'This user is already assigned to the client'),
+          );
+        if (userId === 500)
+          return sendJson(
+            res,
+            500,
+            errorBody(500, 'Internal Server Error', 'Internal server error'),
+          );
+        return sendJson(res, 201, {
+          id: userId,
+          name: 'Added User',
+          role: 'MANAGER',
+          assignedAt: '2026-12-10T00:00:00.000Z',
+        });
+      }
+
       // Like GET /clients/:id/managers: 404 for id 404, 500 for id 500, [] for id 1 (the pool), else two.
       const managersOf = /^\/clients\/([^/?]+)\/managers$/.exec(url);
       if (req.method === 'GET' && managersOf) {
