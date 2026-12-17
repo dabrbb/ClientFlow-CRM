@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -118,15 +119,18 @@ function Head({ sorting, onSort }: { sorting?: SortState; onSort?: (column: Clie
   );
 }
 
-// Rows are not links yet: the details page comes in a later stage.
+// The name is the only link of a row. The page passes `nameLink` (it knows the list state the link
+// must carry); without it the name is plain text, so the table renders with no router.
 export function ClientsTable({
   clients,
   sorting,
   onSort,
+  nameLink,
 }: {
   clients: readonly Client[];
   sorting: SortState;
   onSort: (column: ClientSort) => void;
+  nameLink?: (client: Client, children: ReactNode) => ReactNode;
 }) {
   return (
     <Table className="table-fixed">
@@ -135,9 +139,14 @@ export function ClientsTable({
         {clients.map((client) => (
           <TableRow key={client.id}>
             <TableCell className={cn(COLUMNS.name, 'font-medium')}>
-              <span className="block truncate" title={client.name}>
-                {client.name}
-              </span>
+              {(() => {
+                const name = (
+                  <span className="block truncate" title={client.name}>
+                    {client.name}
+                  </span>
+                );
+                return nameLink ? nameLink(client, name) : name;
+              })()}
             </TableCell>
             <TableCell className={COLUMNS.status}>
               <StatusBadge status={client.status} />

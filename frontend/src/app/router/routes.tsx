@@ -21,6 +21,7 @@ import { RequireRole } from '@/components/auth/RequireRole';
 import { authStore } from '@/lib/auth/auth';
 import { sanitizeRedirect, validateLoginSearch } from '@/lib/auth/safe-redirect';
 import { ActivityPage } from '@/pages/ActivityPage';
+import { ClientDetailsPage } from '@/pages/ClientDetailsPage';
 import { ClientsPage } from '@/pages/ClientsPage';
 import { PoolPage } from '@/pages/PoolPage';
 import { DashboardPage } from '@/pages/DashboardPage';
@@ -105,6 +106,17 @@ const poolRoute = createRoute({
   search: { middlewares: [stripSearchParams(POOL_PAGE_DEFAULTS)] },
   component: PoolPage,
 });
+// One client. The search is the state of the list it was opened from (the same keys as /clients), so
+// the way back restores that list; defaults are left out. The id is checked by the page, not here:
+// a bad id is shown as "Client not found" inside the layout, with no API request.
+const clientDetailsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'clients/$clientId',
+  validateSearch: (search: Partial<Record<keyof ClientsPageParams, unknown>> & SearchSchemaInput) =>
+    validateClientsSearch(search),
+  search: { middlewares: [stripSearchParams(CLIENTS_PAGE_DEFAULTS)] },
+  component: ClientDetailsPage,
+});
 const dealsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'deals',
@@ -141,6 +153,7 @@ export const routeTree = rootRoute.addChildren([
     dashboardRoute,
     clientsRoute,
     poolRoute,
+    clientDetailsRoute,
     dealsRoute,
     tasksRoute,
     activityRoute,

@@ -71,6 +71,31 @@ describe('ClientsContent', () => {
     expect(out).not.toContain('aria-label="Not provided"');
   });
 
+  it('wraps only the name in the link the page provides, one per row', () => {
+    const out = renderToStaticMarkup(
+      <ClientsContent
+        isAdmin
+        page={1}
+        sorting={{ sort: 'createdAt', order: 'desc' }}
+        onSort={vi.fn()}
+        onPage={vi.fn()}
+        resource={
+          {
+            status: 'success',
+            data: clientsPage([client({ id: 7, name: 'Acme' }), client({ id: 8, name: 'Beta' })]),
+            error: null,
+            reload,
+          } as Props['resource']
+        }
+        nameLink={(c, children) => <a href={'/clients/' + String(c.id)}>{children}</a>}
+      />,
+    );
+    const links = [...out.matchAll(new RegExp('<a href="([^"]+)">(.*?)</a>', 'g'))];
+    expect(links.map((m) => m[1])).toEqual(['/clients/7', '/clients/8']);
+    expect(links[0]?.[2]).toContain('Acme');
+    expect(links[0]?.[2]).not.toContain('Active');
+  });
+
   it('escapes hostile text and has no links or buttons in rows', () => {
     const out = html({ data: clientsPage([client({ name: '<img src=x onerror=alert(1)>' })]) });
     expect(out).not.toContain('<img');

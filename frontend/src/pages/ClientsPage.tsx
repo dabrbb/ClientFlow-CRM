@@ -1,4 +1,4 @@
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import { ClientsTabs } from '@/features/clients/ClientsTabs';
 import { ClientsToolbar } from '@/features/clients/ClientsToolbar';
 import { ClientsContent } from '@/features/clients/ClientsContent';
@@ -90,6 +90,17 @@ export function ClientsPage() {
         onPage={onPage}
         filtered={filtered}
         onClear={onClear}
+        nameLink={(client, children) => (
+          // The list state travels with the link, so "Back to clients" restores this exact view.
+          <Link
+            to="/clients/$clientId"
+            params={{ clientId: String(client.id) }}
+            search={params}
+            className="block rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {children}
+          </Link>
+        )}
       />
     </div>
   );

@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
 import { ListCard } from '@/features/clients/ListCard';
 import { ClientsPagination } from '@/features/clients/ClientsPagination';
@@ -27,6 +28,7 @@ export function ClientsContent({
   onPage,
   filtered = false,
   onClear,
+  nameLink,
 }: {
   resource: Pick<ApiResource<ClientsPage>, 'status' | 'data' | 'error' | 'reload'>;
   isAdmin: boolean;
@@ -37,6 +39,8 @@ export function ClientsContent({
   /** A search or a status is applied, so an empty result may just mean "nothing matches". */
   filtered?: boolean;
   onClear?: () => void;
+  /** Wraps a row's name in a link (see ClientsTable). */
+  nameLink?: ComponentProps<typeof ClientsTable>['nameLink'];
 }) {
   const refreshing = resource.status === 'loading' && resource.data !== null;
 
@@ -51,7 +55,12 @@ export function ClientsContent({
           return (
             <>
               <div className={cn('transition-opacity', refreshing && 'opacity-60')}>
-                <ClientsTable clients={data.data} sorting={sorting} onSort={onSort} />
+                <ClientsTable
+                  clients={data.data}
+                  sorting={sorting}
+                  onSort={onSort}
+                  nameLink={nameLink}
+                />
               </div>
               <ClientsPagination
                 meta={data.meta}

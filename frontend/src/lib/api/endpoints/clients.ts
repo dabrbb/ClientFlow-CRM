@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios';
 import type { components } from '@/api/types';
 import { apiClient } from '@/lib/api/client';
+import { ApiError } from '@/lib/api/errors';
 
 type Schemas = components['schemas'];
 
@@ -69,6 +70,16 @@ export function createClientsApi(client: AxiosInstance) {
         params: compactClientsQuery(query),
         signal,
       });
+      return data;
+    },
+
+    // One client's full card. 404 for a client that is missing, archived or (for a manager) not
+    // assigned to them: the API does not tell these apart. A bad id never becomes a request.
+    async get(id: number, signal?: AbortSignal): Promise<Client> {
+      if (!Number.isSafeInteger(id) || id < 1) {
+        throw new ApiError({ kind: 'validation', message: 'Invalid client id.' });
+      }
+      const { data } = await client.get<Client>(`/clients/${id}`, { signal });
       return data;
     },
 
