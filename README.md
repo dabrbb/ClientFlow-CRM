@@ -324,7 +324,7 @@ The environment variables, all commands and the project notes are in [backend/RE
 
 ### Frontend (work in progress)
 
-A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. So far it has an app shell (sidebar, topbar, routing), sign-in with token refresh and role-based menus, a Dashboard with real data, a read-only Clients list (search, status filter, sorting and pagination kept in the URL) and the client pool at `/clients/pool` (the free clients, with contact details hidden on purpose, paged with `page` and `limit`) where a manager or an admin can take a client with the Claim button and an admin can create a new client (New client). Deals, Tasks, Activity and Users are still placeholders, and there is no way yet to create or edit anything from the UI. It runs on http://localhost:5173, so the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md). The frontend is not part of Docker Compose yet.
+A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. So far it has an app shell (sidebar, topbar, routing), sign-in with token refresh and role-based menus, a Dashboard with real data, a Clients list (search, status filter, sorting and pagination kept in the URL) whose rows open a client's page, and the client pool at `/clients/pool` (the free clients, with contact details hidden on purpose, paged with `page` and `limit`) where a manager or an admin can take a client with the Claim button and an admin can create a new client (New client). A client's page (`/clients/:clientId`) shows and edits the name, email and phone, and lists its managers: any assigned manager or an admin can add a colleague or remove a manager. An admin can also archive a client from its page (with a confirmation) and, in the admin-only Archived tab (`/clients/archived`), restore it; archiving only hides the client, its managers, deals, tasks and notes are kept and come back with a restore. A manager sees none of the archive controls. Deals, Tasks, Activity and Users are still placeholders, so deals, tasks and notes cannot be worked with from the UI yet. It runs on http://localhost:5173, so the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md). The frontend is not part of Docker Compose yet.
 
 ## Roadmap
 
@@ -357,7 +357,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan**
 - [ ] Public demo deployment
-- [ ] Web frontend (done: scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation; the other pages and all create/edit screens are not)
+- [ ] Web frontend (done: scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing and managers, archive and restore; the Deals, Tasks, Activity and Users screens are not)
 
 ## Author
 
