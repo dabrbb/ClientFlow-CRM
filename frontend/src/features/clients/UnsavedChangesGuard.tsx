@@ -5,7 +5,14 @@ import { ConfirmDiscardDialog } from '@/features/clients/ConfirmDiscardDialog';
 // client's page and signing out all go through the router, so one blocker covers them. Closing or
 // reloading the tab gets the browser's own prompt. A change of the URL's search alone (same path)
 // does not leave the page and is not blocked.
-export function UnsavedChangesGuard({ when }: { when: boolean }) {
+export function UnsavedChangesGuard({
+  when,
+  description = 'You have unsaved changes to this client. If you leave now, they will be lost.',
+}: {
+  when: boolean;
+  /** What the confirmation says; the default is about a client. */
+  description?: string;
+}) {
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname,
     enableBeforeUnload: when,
@@ -17,7 +24,7 @@ export function UnsavedChangesGuard({ when }: { when: boolean }) {
     <ConfirmDiscardDialog
       open={blocker.status === 'blocked'}
       title="Leave this page?"
-      description="You have unsaved changes to this client. If you leave now, they will be lost."
+      description={description}
       keepLabel="Stay and keep editing"
       discardLabel="Leave without saving"
       onKeep={() => blocker.reset?.()}

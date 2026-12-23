@@ -64,19 +64,25 @@ export function DealDetailsSkeleton() {
 export function DealCard({
   deal,
   clientLink,
+  action,
 }: {
   deal: Deal;
+  /** Shown beside the title (the Edit button), top right. */
+  action?: ReactNode;
   clientLink?: (client: Deal['client'], children: ReactNode) => ReactNode;
 }) {
   const name = <span className="break-words">{deal.client.name}</span>;
   return (
     <Card>
       <CardContent className="grid gap-6">
-        <div className="grid min-w-0 gap-2">
-          <h2 className="text-lg font-semibold break-words">{deal.title}</h2>
-          <div>
-            <StageBadge stage={deal.stage} />
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="grid min-w-0 gap-2">
+            <h2 className="text-lg font-semibold break-words">{deal.title}</h2>
+            <div>
+              <StageBadge stage={deal.stage} />
+            </div>
           </div>
+          {action}
         </div>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Field label="Client">
@@ -114,20 +120,19 @@ export function DealDetailsContent({
   resource,
   back,
   clientLink,
+  renderCard = (deal) => <DealCard deal={deal} clientLink={clientLink} />,
 }: {
   resource: Pick<ApiResource<Deal>, 'status' | 'data' | 'error' | 'reload'>;
   /** The "Back to deals" link, passed in so this component needs no router. */
   back: ReactNode;
   clientLink?: (client: Deal['client'], children: ReactNode) => ReactNode;
+  /** Draws the card; the page uses it to add the Edit button. Default: the plain card. */
+  renderCard?: (deal: Deal) => ReactNode;
 }) {
   const { status, data, error, reload } = resource;
 
   if (data !== null) {
-    return (
-      <div aria-busy={status === 'loading'}>
-        <DealCard deal={data} clientLink={clientLink} />
-      </div>
-    );
+    return <div aria-busy={status === 'loading'}>{renderCard(data)}</div>;
   }
   if (status === 'error') {
     if (isApiError(error) && error.kind === 'not_found') return <DealNotFound back={back} />;

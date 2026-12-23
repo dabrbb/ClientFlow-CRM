@@ -1,9 +1,11 @@
 import { ArrowLeft } from 'lucide-react';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { useState, type ReactNode } from 'react';
 import { parseDealId } from '@/features/deals/deal-id';
 import { DealDetailsContent, DealNotFound } from '@/features/deals/DealDetailsContent';
+import { EditableDealCard } from '@/features/deals/EditableDealCard';
 import type { DealsPageParams } from '@/features/deals/deals-query';
-import { dealsApi } from '@/lib/api/endpoints/deals';
+import { dealsApi, type Deal } from '@/lib/api/endpoints/deals';
 import { useApiResource } from '@/lib/use-api-resource';
 
 // A route API instead of importing the route: the route file imports this page.
@@ -26,18 +28,27 @@ function BackLink({ list }: { list: DealsPageParams }) {
 
 function DealDetailsLoader({ id, list }: { id: number; list: DealsPageParams }) {
   const resource = useApiResource((signal) => dealsApi.get(id, signal), id);
+  // The deal as the API last returned it (a save, or the read after an unknown outcome): shown
+  // instead of the first load, with no second request. The loader is keyed by id, so it never
+  // carries over to another deal.
+  const [baseline, setBaseline] = useState<Deal | null>(null);
+  const shown = { ...resource, data: baseline ?? resource.data };
+  const clientLink = (client: Deal['client'], children: ReactNode) => (
+    <Link
+      to="/clients/$clientId"
+      params={{ clientId: String(client.id) }}
+      className="rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      {children}
+    </Link>
+  );
   return (
     <DealDetailsContent
-      resource={resource}
+      resource={shown}
       back={<BackLink list={list} />}
-      clientLink={(client, children) => (
-        <Link
-          to="/clients/$clientId"
-          params={{ clientId: String(client.id) }}
-          className="rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {children}
-        </Link>
+      clientLink={clientLink}
+      renderCard={(deal) => (
+        <EditableDealCard deal={deal} onBaseline={setBaseline} clientLink={clientLink} />
       )}
     />
   );
