@@ -17,6 +17,11 @@ import {
   validateClientsSearch,
   type ClientsPageParams,
 } from '@/features/clients/clients-query';
+import {
+  DEALS_PAGE_DEFAULTS,
+  validateDealsSearch,
+  type DealsPageParams,
+} from '@/features/deals/deals-query';
 import { ArchivedPage } from '@/pages/ArchivedPage';
 import {
   ARCHIVED_PAGE_DEFAULTS,
@@ -141,6 +146,11 @@ const clientDetailsRoute = createRoute({
 const dealsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'deals',
+  // The page state lives in the URL, like on /clients: defaults are left out of links, so /deals
+  // stays /deals. The list itself is filtered, sorted and paged in the browser.
+  validateSearch: (search: Partial<Record<keyof DealsPageParams, unknown>> & SearchSchemaInput) =>
+    validateDealsSearch(search),
+  search: { middlewares: [stripSearchParams(DEALS_PAGE_DEFAULTS)] },
   component: DealsPage,
 });
 const tasksRoute = createRoute({

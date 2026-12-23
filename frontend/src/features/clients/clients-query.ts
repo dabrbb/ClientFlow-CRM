@@ -35,19 +35,20 @@ export const CLIENTS_PAGE_DEFAULTS: ClientsPageParams = {
 };
 
 // A URL can carry anything, and a repeated parameter arrives as an array: the first value wins.
+// The readers below (toWholeNumber, toText, oneOf) are shared with the other list pages (Deals).
 function firstValue(raw: unknown): unknown {
   return Array.isArray(raw) ? raw[0] : raw;
 }
 
 // Whole numbers only: a number, or a string of plain digits ("2", not "2.5", "1e3", " 2" or "0x2").
-function toWholeNumber(raw: unknown): number | undefined {
+export function toWholeNumber(raw: unknown): number | undefined {
   const value = firstValue(raw);
   if (typeof value === 'number') return Number.isSafeInteger(value) ? value : undefined;
   if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
   return undefined;
 }
 
-function toText(raw: unknown): string {
+export function toText(raw: unknown): string {
   const value = firstValue(raw);
   if (typeof value === 'string') return value;
   // A router may have turned "123" or "true" into a number or a boolean.
@@ -55,7 +56,7 @@ function toText(raw: unknown): string {
   return '';
 }
 
-function oneOf<T extends string>(raw: unknown, allowed: readonly T[]): T | undefined {
+export function oneOf<T extends string>(raw: unknown, allowed: readonly T[]): T | undefined {
   const value = firstValue(raw);
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
     ? (value as T)

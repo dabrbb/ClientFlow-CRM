@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { EmptyValue, SortableHead } from '@/components/table-parts';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -24,65 +24,19 @@ const COLUMNS = {
   created: 'w-[104px] sm:w-32',
 } as const;
 
-function Empty() {
-  // A missing value is a dash, never the word "null". aria-label does nothing on a plain span, so
-  // the dash is hidden from screen readers and a visually hidden text says what it means.
-  return (
-    <>
-      <span aria-hidden className="text-muted-foreground">
-        —
-      </span>
-      <span className="sr-only">Not provided</span>
-    </>
-  );
-}
-
 function Text({ value }: { value: string | null }) {
   return value ? (
     <span className="block truncate" title={value}>
       {value}
     </span>
   ) : (
-    <Empty />
+    <EmptyValue />
   );
 }
 
 export interface SortState {
   sort: ClientSort;
   order: SortOrder;
-}
-
-// A sortable header: the whole label is a button; the th carries aria-sort.
-function SortableHead({
-  column,
-  label,
-  className,
-  sorting,
-  onSort,
-}: {
-  column: ClientSort;
-  label: string;
-  className: string;
-  sorting: SortState;
-  onSort: (column: ClientSort) => void;
-}) {
-  const active = sorting.sort === column;
-  const Icon = !active ? ArrowUpDown : sorting.order === 'asc' ? ArrowUp : ArrowDown;
-  return (
-    <TableHead
-      className={className}
-      aria-sort={!active ? 'none' : sorting.order === 'asc' ? 'ascending' : 'descending'}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(column)}
-        className="-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        {label}
-        <Icon aria-hidden className={cn('size-3.5', !active && 'text-muted-foreground/60')} />
-      </button>
-    </TableHead>
-  );
 }
 
 function Head({ sorting, onSort }: { sorting?: SortState; onSort?: (column: ClientSort) => void }) {

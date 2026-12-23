@@ -1,7 +1,5 @@
-import { Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { SearchBox } from '@/components/SearchBox';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -9,14 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  SEARCH_DEBOUNCE_MS,
-  initialDraft,
-  markCommitted,
-  pendingValue,
-  syncFromUrl,
-  typeInto,
-} from '@/features/clients/search-draft';
 import {
   PAGE_SIZES,
   type ClientsPageParams,
@@ -46,52 +36,14 @@ export function ClientsToolbar({
   onLimit,
   onClear,
 }: ClientsToolbarProps) {
-  const [box, setBox] = useState(() => initialDraft(params.search));
-
-  // The URL changed (Back/Forward, Clear filters): adopt it. Done while rendering, the documented
-  // way to derive state from props, so there is no frame with a stale input.
-  const synced = syncFromUrl(box, params.search);
-  if (synced !== box) setBox(synced);
-
-  const latest = useRef(onSearch);
-  useEffect(() => {
-    latest.current = onSearch;
-  });
-
-  const commit = (value: string) => {
-    setBox((current) => markCommitted(current, value));
-    latest.current(value);
-  };
-
-  // One request per pause, not per letter. Typing again, a URL change or leaving cancels the timer.
-  const pending = pendingValue(synced);
-  useEffect(() => {
-    if (pending === null) return;
-    const timer = setTimeout(() => commit(pending), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [pending]);
-
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-52 flex-1 sm:max-w-sm">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          type="search"
-          aria-label="Search clients"
-          placeholder="Search name, email or phone"
-          className="pl-8"
-          value={synced.draft}
-          onChange={(event) => setBox(typeInto(synced, event.target.value))}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return;
-            const value = pendingValue(synced);
-            if (value !== null) commit(value);
-          }}
-        />
-      </div>
+      <SearchBox
+        value={params.search}
+        label="Search clients"
+        placeholder="Search name, email or phone"
+        onSearch={onSearch}
+      />
 
       <Select
         value={params.status ?? ALL}

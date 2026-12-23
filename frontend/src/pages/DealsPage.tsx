@@ -1,5 +1,108 @@
-import { PagePlaceholder } from '@/components/layout/PagePlaceholder';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { useMemo } from 'react';
+import type { PageSize } from '@/features/clients/clients-query';
+import { DealsContent } from '@/features/deals/DealsContent';
+import { DealsToolbar } from '@/features/deals/DealsToolbar';
+import {
+  canClearFilters,
+  clientOptions,
+  cleared,
+  filterDeals,
+  sortToggle,
+  withClient,
+  withLimit,
+  withSearch,
+  withStage,
+  type DealSort,
+} from '@/features/deals/deals-query';
+import { dealsApi, type DealStage } from '@/lib/api/endpoints/deals';
+import { useAuth } from '@/lib/auth/use-auth';
+import { formatCount } from '@/lib/format';
+import { useApiResource } from '@/lib/use-api-resource';
+
+// A route API instead of importing the route: the route file imports this page.
+const route = getRouteApi('/app/deals');
 
 export function DealsPage() {
-  return <PagePlaceholder to="/deals" />;
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
+  const params = route.useSearch();
+  const navigate = route.useNavigate();
+
+  // One request for the whole list: the search, filters, sort and page are the URL's state, applied
+  // in the browser, so changing them never asks the API again.
+  const resource = useApiResource((signal) => dealsApi.list(signal));
+  const deals = resource.data;
+
+  const clients = useMemo(() => clientOptions(deals ?? [], params.client), [deals, params.client]);
+  const matching = deals === null ? null : filterDeals(deals, params).length;
+
+  // Each change is a history entry: Back undoes it. What is listed starts again from page 1.
+  const onSort = (column: DealSort) =>
+    void navigate({ search: (prev) => ({ ...prev, ...sortToggle(prev, column), page: 1 }) });
+  const onSortChoice = (choice: { sort: DealSort; order: 'asc' | 'desc' }) =>
+    void navigate({
+      search: (prev) => ({ ...prev, sort: choice.sort, order: choice.order, page: 1 }),
+    });
+  const onPage = (page: number) => void navigate({ search: (prev) => ({ ...prev, page }) });
+  const onSearch = (search: string) =>
+    void navigate({ search: (prev) => withSearch(prev, search) });
+  const onStage = (stage: DealStage | undefined) =>
+    void navigate({ search: (prev) => withStage(prev, stage) });
+  const onClient = (client: number | undefined) =>
+    void navigate({ search: (prev) => withClient(prev, client) });
+  const onLimit = (limit: PageSize) => void navigate({ search: (prev) => withLimit(prev, limit) });
+  const onClear = () => void navigate({ search: (prev) => cleared(prev) });
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">Deals</h2>
+          <p className="text-sm text-muted-foreground">
+            {isAdmin ? 'All deals of active clients' : 'Deals of the clients assigned to you'}
+          </p>
+        </div>
+        {deals !== null && matching !== null && (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground tabular-nums">
+              {formatCount(matching)}
+            </span>
+            {matching !== deals.length && ` of ${formatCount(deals.length)}`}{' '}
+            {deals.length === 1 ? 'deal' : 'deals'}
+          </p>
+        )}
+      </div>
+
+      <DealsToolbar
+        params={params}
+        clients={clients}
+        canClear={canClearFilters(params)}
+        onSearch={onSearch}
+        onStage={onStage}
+        onClient={onClient}
+        onSort={onSortChoice}
+        onLimit={onLimit}
+        onClear={onClear}
+      />
+
+      <DealsContent
+        resource={resource}
+        params={params}
+        isAdmin={isAdmin}
+        onSort={onSort}
+        onPage={onPage}
+        onClear={onClear}
+        clientLink={(client, children) => (
+          <Link
+            to="/clients/$clientId"
+            params={{ clientId: String(client.id) }}
+            className="block rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {children}
+          </Link>
+        )}
+      />
+    </div>
+  );
 }

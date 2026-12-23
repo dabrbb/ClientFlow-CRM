@@ -1,8 +1,8 @@
 # ClientFlow CRM: frontend
 
-The web client of ClientFlow CRM. **Status: stages F0 to F9 are done** (app shell, sign-in,
+The web client of ClientFlow CRM. **Status: stages F0 to F10 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
-managers, archive and restore). Deals, Tasks, Activity and Users are still "Coming soon" placeholders.
+managers, archive and restore, a read-only Deals list). Tasks, Activity and Users are still "Coming soon" placeholders.
 
 ## Stack
 
@@ -48,7 +48,8 @@ server for the same project (it prints the PID of the running one).
 | `/clients/pool`                                               | the client pool (see below)       |
 | `/clients/archived`                                           | archived clients (admin only)     |
 | `/clients/:clientId`                                          | client details (see below)        |
-| `/deals`, `/tasks`, `/activity`, `/users`                     | placeholders inside the app shell |
+| `/deals`                                                      | the Deals list (see below)        |
+| `/tasks`, `/activity`, `/users`                               | placeholders inside the app shell |
 | anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page             |
 
 - **Sidebar** (shadcn `sidebar`): the six sections with Lucide icons and the active one
@@ -85,6 +86,8 @@ or not an `http(s)` URL. Changing `.env` needs a dev-server restart.
 | `npm run format` / `format:check` | Prettier (write / check)                         |
 | `npm test` / `test:watch`         | Vitest (run once / watch)                        |
 | `npm run api:types`               | regenerate `src/api/schema.ts` from the live API |
+
+After F10 the suite has 993 tests in 60 files.
 
 ## API client
 
@@ -364,6 +367,36 @@ Known limits: an archived client is not readable on its own, even for an admin (
 Restore from the list); the archive has no search and no sort; archiving while another admin works on
 the same client is not locked on the server (the loser sees a 404).
 
+## Deals
+
+`/deals` lists every deal the signed-in user may see: a manager sees the deals of the clients assigned
+to them, an admin sees all of them (deals of archived clients are hidden from everyone). It is
+**read-only**: a deal cannot be opened, created or changed from the interface yet.
+
+| Part      | What it does                                                                                                                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table     | Title, Client (a link to `/clients/:id`), Stage (a coloured `StageBadge`: New, Qualification, Negotiation, Won, Lost), Value, Close date and Created.                                                             |
+| Search    | By the deal's title only (not the client's name), ignoring case and surrounding spaces; sent after a 300 ms pause or on Enter.                                                                                    |
+| Filters   | By stage and by client. The client list is built from the loaded deals (A to Z); a client id in the URL that has no deal is kept as "Client #N" so the filter never points at nothing.                            |
+| Sort      | Click Title, Value, Close date or Created, or use the "Sort deals" select (the only way on a narrow screen). A missing value (no amount, no close date) is always last.                                           |
+| Pages     | 10, 25 or 50 per page, with the same pagination bar as Clients.                                                                                                                                                   |
+| URL state | `page`, `limit`, `search`, `stage`, `client`, `sort`, `order`. Defaults (page 1, 10 per page, newest first) are left out, junk in the URL is repaired, a page past the end offers "Go to the last page".          |
+| States    | A named skeleton while loading; an error with "Try again"; "There are no deals yet." (admin) or "There are no deals on your clients yet." (manager); "No deals match your search or filters." with Clear filters. |
+
+- **One request, the rest in the browser.** `GET /deals` has no paging, search, filter or sort, so the page
+  loads everything once (`dealsApi.list`) and applies the URL state itself (`features/deals/deals-query.ts`:
+  `filterDeals`, `sortDeals`, `buildView`). Changing a control never asks the API again; only "Try again"
+  does. Equal values keep a stable order (the newest id first).
+- **Dates.** The close date is a plain `YYYY-MM-DD` and is shown without a time zone shift; the created date
+  is shown in the viewer's time zone. The API has no currency, so amounts are plain numbers with two decimals.
+- **Narrow screens.** The title and the stage are always shown. The client moves from a line under the title
+  to its own column at 768 px, the amount at 640 px, the created date at 768 px and the close date at 1280 px.
+- Shared with Clients rather than copied: `ListCard`, `ClientsPagination`, `search-draft`, `SearchBox` (the
+  search input, extracted from `ClientsToolbar`) and `table-parts` (`SortableHead`, `EmptyValue`).
+
+Known limits: the table scales to a few thousand deals (everything is loaded and sorted in the browser); the
+title is not a link yet (there is no deal page); no stage sort; the list does not refresh by itself.
+
 ## Authentication
 
 - **Sign-in.** `/login` calls `POST /auth/login`, then `GET /users/me`. Every route except `/login` and the
@@ -411,10 +444,12 @@ src/
   app/layout/AppLayout.tsx       sidebar + topbar + the page outlet
   app/router/search-params.ts    plain-text parseSearch/stringifySearch for the router
   components/layout/             AppSidebar, Topbar, PagePlaceholder, nav-items
+  components/                    SearchBox (list search input) and table-parts (SortableHead, EmptyValue), shared by Clients and Deals
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
+  features/deals/                the Deals list: URL state and the filter/sort/page logic (deals-query), table, toolbar, StageBadge, content
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
-  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Login) and placeholders for the other sections
+  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Login) and placeholders for the other sections
   hooks/use-mobile.ts            breakpoint hook used by the sidebar
   lib/api/                       axios client, ApiError, one file per group of endpoints (endpoints/)
   lib/auth/                      tokens, refresh, session store, safe redirect
