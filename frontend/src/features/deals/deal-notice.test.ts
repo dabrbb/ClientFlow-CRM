@@ -47,11 +47,21 @@ describe('createDealNotice', () => {
       refresh: false,
       message: 'The server did not accept the data. Check the fields and try again.',
     });
-    expect(createDealNotice(fail('forbidden', 'Nope'), 'x')).toMatchObject({
+    expect(createDealNotice(fail('client_error', 'Too many requests'), 'x')).toMatchObject({
       outcome: 'rejected',
-      message: 'Nope',
+      message: 'Too many requests',
       refresh: false,
     });
+  });
+
+  it('a 403 gets a plain sentence, never the server text', () => {
+    const notice = createDealNotice(fail('forbidden', 'SECRET Forbidden resource'), 'x');
+    expect(notice).toMatchObject({
+      outcome: 'rejected',
+      message: 'You are not allowed to create deals.',
+      refresh: false,
+    });
+    expect(notice.message).not.toContain('SECRET');
   });
 });
 

@@ -46,6 +46,13 @@ export function createDealNotice(outcome: ActionOutcome<unknown>, title: string)
           'This client is no longer available to you, so the deal was not created. Choose another client.',
         refresh: false,
       };
+    case 'forbidden':
+      return {
+        outcome: 'rejected',
+        tone: 'error',
+        message: 'You are not allowed to create deals.',
+        refresh: false,
+      };
     case 'validation':
       return {
         outcome: 'rejected',

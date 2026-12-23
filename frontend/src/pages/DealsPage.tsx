@@ -1,6 +1,9 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PageSize } from '@/features/clients/clients-query';
+import { ActionNotice } from '@/features/clients/ActionNotice';
+import { CreateDealDialog } from '@/features/deals/CreateDealDialog';
+import { describeResult, type CreateResult } from '@/features/deals/create-deal-result';
 import { DealsContent } from '@/features/deals/DealsContent';
 import { DealsToolbar } from '@/features/deals/DealsToolbar';
 import {
@@ -23,6 +26,16 @@ import { useApiResource } from '@/lib/use-api-resource';
 // A route API instead of importing the route: the route file imports this page.
 const route = getRouteApi('/app/deals');
 
+const NOTICE_ID = 'deals-notice';
+
+interface PageNotice {
+  tone: 'success' | 'error' | 'warning';
+  message: string;
+  /** The deal the message links to; the link carries the list state the page has now. */
+  openDealId: number | null;
+  key: number;
+}
+
 export function DealsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
@@ -35,6 +48,27 @@ export function DealsPage() {
   const deals = resource.data;
 
   const clients = useMemo(() => clientOptions(deals ?? [], params.client), [deals, params.client]);
+
+  const [notice, setNotice] = useState<PageNotice | null>(null);
+  const noticeCount = useRef(0);
+
+  // The answer to "Create deal" arrives later: it must read the list and its URL state as they are by then.
+  const latest = useRef({ params, reload: resource.reload });
+  useEffect(() => {
+    latest.current = { params, reload: resource.reload };
+  });
+
+  // A created deal, and an outcome that does not say whether it was created, both load the list once.
+  // The page is not changed: the list stays where it is, and the message says if the new deal is
+  // hidden by the search or filters.
+  const onCreateSettled = (result: CreateResult) => {
+    const { params: current, reload } = latest.current;
+    const message = describeResult(result, current);
+    noticeCount.current += 1;
+    setNotice({ ...message, key: noticeCount.current });
+    if (result.notice.refresh) reload();
+  };
+
   const matching = deals === null ? null : filterDeals(deals, params).length;
 
   // Each change is a history entry: Back undoes it. What is listed starts again from page 1.
@@ -63,16 +97,50 @@ export function DealsPage() {
             {isAdmin ? 'All deals of active clients' : 'Deals of the clients assigned to you'}
           </p>
         </div>
-        {deals !== null && matching !== null && (
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground tabular-nums">
-              {formatCount(matching)}
-            </span>
-            {matching !== deals.length && ` of ${formatCount(deals.length)}`}{' '}
-            {deals.length === 1 ? 'deal' : 'deals'}
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {deals !== null && matching !== null && (
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground tabular-nums">
+                {formatCount(matching)}
+              </span>
+              {matching !== deals.length && ` of ${formatCount(deals.length)}`}{' '}
+              {deals.length === 1 ? 'deal' : 'deals'}
+            </p>
+          )}
+          <CreateDealDialog
+            isAdmin={isAdmin}
+            poolLink={
+              <Link to="/clients/pool" className="font-medium underline underline-offset-2">
+                Client pool
+              </Link>
+            }
+            onSettled={onCreateSettled}
+            focusAfterSettled={() => document.getElementById(NOTICE_ID)}
+          />
+        </div>
       </div>
+
+      {notice && (
+        <ActionNotice
+          key={notice.key}
+          id={NOTICE_ID}
+          tone={notice.tone}
+          message={notice.message}
+          link={
+            notice.openDealId !== null ? (
+              <Link
+                to="/deals/$dealId"
+                params={{ dealId: String(notice.openDealId) }}
+                search={params}
+                className="font-medium underline underline-offset-2"
+              >
+                Open deal
+              </Link>
+            ) : undefined
+          }
+          onDismiss={() => setNotice(null)}
+        />
+      )}
 
       <DealsToolbar
         params={params}
