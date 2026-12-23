@@ -43,11 +43,15 @@ USER node
 CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 # ---- prod-deps: production dependencies only ---------------------------------
-# Scripts are skipped: the Prisma CLI is not installed here, and the generated
-# client is copied from the build stage instead.
+# Scripts are skipped, and optional packages are omitted on purpose: the Prisma
+# CLI and its tree (effect, deepmerge-ts, c12, ...) reach the production tree only
+# as an optional peer of @prisma/client, which npm classes as "devOptional", so
+# --omit=dev alone keeps them. The API needs only @prisma/client and the adapter;
+# the generated client is copied from the build stage instead, and the migrate
+# stage keeps the full install.
 FROM base AS prod-deps
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts \
+RUN npm ci --omit=dev --omit=optional --ignore-scripts \
     && npm cache clean --force
 
 # ---- runtime: the final image ------------------------------------------------
