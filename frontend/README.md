@@ -1,8 +1,8 @@
 # ClientFlow CRM: frontend
 
-The web client of ClientFlow CRM. **Status: stages F0 to F10 are done** (app shell, sign-in,
+The web client of ClientFlow CRM. **Status: stages F0 to F11 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
-managers, archive and restore, a read-only Deals list). Tasks, Activity and Users are still "Coming soon" placeholders.
+managers, archive and restore, a read-only Deals list and deal card). Tasks, Activity and Users are still "Coming soon" placeholders.
 
 ## Stack
 
@@ -49,6 +49,7 @@ server for the same project (it prints the PID of the running one).
 | `/clients/archived`                                           | archived clients (admin only)     |
 | `/clients/:clientId`                                          | client details (see below)        |
 | `/deals`                                                      | the Deals list (see below)        |
+| `/deals/:dealId`                                              | the deal card (see below)         |
 | `/tasks`, `/activity`, `/users`                               | placeholders inside the app shell |
 | anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page             |
 
@@ -87,7 +88,7 @@ or not an `http(s)` URL. Changing `.env` needs a dev-server restart.
 | `npm test` / `test:watch`         | Vitest (run once / watch)                        |
 | `npm run api:types`               | regenerate `src/api/schema.ts` from the live API |
 
-After F10 the suite has 993 tests in 60 files.
+After F11 the suite has 1048 tests in 63 files.
 
 ## API client
 
@@ -371,7 +372,7 @@ the same client is not locked on the server (the loser sees a 404).
 
 `/deals` lists every deal the signed-in user may see: a manager sees the deals of the clients assigned
 to them, an admin sees all of them (deals of archived clients are hidden from everyone). It is
-**read-only**: a deal cannot be opened, created or changed from the interface yet.
+**read-only**: a deal can be opened (see "Deal card" below) but not created or changed from the interface yet.
 
 | Part      | What it does                                                                                                                                                                                                      |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -394,8 +395,27 @@ to them, an admin sees all of them (deals of archived clients are hidden from ev
 - Shared with Clients rather than copied: `ListCard`, `ClientsPagination`, `search-draft`, `SearchBox` (the
   search input, extracted from `ClientsToolbar`) and `table-parts` (`SortableHead`, `EmptyValue`).
 
-Known limits: the table scales to a few thousand deals (everything is loaded and sorted in the browser); the
-title is not a link yet (there is no deal page); no stage sort; the list does not refresh by itself.
+Known limits: the table scales to a few thousand deals (everything is loaded and sorted in the browser); no stage sort; the list does not refresh by itself.
+
+### Deal card
+
+`/deals/:dealId` shows one deal (`GET /deals/:id`, `dealsApi.get`). The title in each row of the list is a link to it.
+
+- **What it shows.** Title, stage, the client (its name links to `/clients/:id`, with the client's status; the
+  client's e-mail and phone are in the response but are not repeated, they belong to the client page), value, expected
+  close date, created and last updated. A missing value or date is a dash.
+- **Back keeps the list.** The link from the table carries the list's `search`, `stage`, `client`, `sort`,
+  `order`, `limit` and `page` in its own search string (the route validates the same keys as `/deals`), and
+  "Back to deals" hands them back, so the list returns as it was left. Defaults stay out of the URL. The list is
+  requested again on return (no cache).
+- **Not found.** The API answers 404 for a deal that is missing, whose client is archived (even for an admin), or
+  that is not on a manager's clients; the page shows one "Deal not found" card for all of them and does not try to
+  tell them apart. An id that cannot be a deal id (`abc`, `0`, `007`, `1.5`, a number above 2147483647) shows the
+  same card with **no API request** (`parseDealId`, built on the shared `lib/parse-id.ts`; `parseClientId` is a thin
+  wrapper over the same function).
+- **Other states.** A named skeleton ("Loading deal"); any other error shows its message with "Try again"; the old
+  card stays while a reload runs.
+- Not in F11: editing, stage change, notes and tasks on the card (later stages).
 
 ## Authentication
 
@@ -447,7 +467,7 @@ src/
   components/                    SearchBox (list search input) and table-parts (SortableHead, EmptyValue), shared by Clients and Deals
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
-  features/deals/                the Deals list: URL state and the filter/sort/page logic (deals-query), table, toolbar, StageBadge, content
+  features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content) and the deal card (DealDetailsContent, deal-id)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
   pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Login) and placeholders for the other sections
   hooks/use-mobile.ts            breakpoint hook used by the sidebar

@@ -36,6 +36,7 @@ import { ClientDetailsPage } from '@/pages/ClientDetailsPage';
 import { ClientsPage } from '@/pages/ClientsPage';
 import { PoolPage } from '@/pages/PoolPage';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { DealDetailsPage } from '@/pages/DealDetailsPage';
 import { DealsPage } from '@/pages/DealsPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -153,6 +154,17 @@ const dealsRoute = createRoute({
   search: { middlewares: [stripSearchParams(DEALS_PAGE_DEFAULTS)] },
   component: DealsPage,
 });
+// One deal. The search is the state of the list it was opened from (the same keys as /deals), so the
+// way back restores that list; defaults are left out. The id is checked by the page, not here: a bad id
+// is shown as "Deal not found" inside the layout, with no API request.
+const dealDetailsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'deals/$dealId',
+  validateSearch: (search: Partial<Record<keyof DealsPageParams, unknown>> & SearchSchemaInput) =>
+    validateDealsSearch(search),
+  search: { middlewares: [stripSearchParams(DEALS_PAGE_DEFAULTS)] },
+  component: DealDetailsPage,
+});
 const tasksRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'tasks',
@@ -187,6 +199,7 @@ export const routeTree = rootRoute.addChildren([
     archivedRoute,
     clientDetailsRoute,
     dealsRoute,
+    dealDetailsRoute,
     tasksRoute,
     activityRoute,
     usersRoute,

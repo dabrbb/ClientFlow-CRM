@@ -5,6 +5,7 @@ import {
   DealsTable,
   DealsTableSkeleton,
   type ClientLinkRenderer,
+  type TitleLinkRenderer,
 } from '@/features/deals/DealsTable';
 import { buildView, type DealSort, type DealsPageParams } from '@/features/deals/deals-query';
 import type { Deal } from '@/lib/api/endpoints/deals';
@@ -28,6 +29,7 @@ export function DealsContent({
   onPage,
   onClear,
   clientLink,
+  titleLink,
 }: {
   resource: Pick<ApiResource<Deal[]>, 'status' | 'data' | 'error' | 'reload'>;
   params: DealsPageParams;
@@ -37,6 +39,8 @@ export function DealsContent({
   onClear?: () => void;
   /** Wraps a client's name in a link (see DealsTable). */
   clientLink?: ClientLinkRenderer;
+  /** Wraps a deal's title in a link (see DealsTable). */
+  titleLink?: TitleLinkRenderer;
 }) {
   const refreshing = resource.status === 'loading' && resource.data !== null;
 
@@ -54,6 +58,7 @@ export function DealsContent({
                   sorting={params}
                   onSort={onSort}
                   clientLink={clientLink}
+                  titleLink={titleLink}
                 />
               </div>
               <ClientsPagination

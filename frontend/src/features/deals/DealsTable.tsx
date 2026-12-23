@@ -27,6 +27,7 @@ const COLUMNS = {
   created: 'hidden w-32 md:table-cell',
 } as const;
 
+export type TitleLinkRenderer = (deal: Deal, children: ReactNode) => ReactNode;
 export type ClientLinkRenderer = (client: Deal['client'], children: ReactNode) => ReactNode;
 
 export interface DealsSortState {
@@ -90,11 +91,14 @@ export function DealsTable({
   sorting,
   onSort,
   clientLink,
+  titleLink,
 }: {
   deals: readonly Deal[];
   sorting: DealsSortState;
   onSort: (column: DealSort) => void;
   clientLink?: ClientLinkRenderer;
+  /** Wraps a row's title in a link to the deal; without it the title is plain text. */
+  titleLink?: TitleLinkRenderer;
 }) {
   return (
     <Table className="table-fixed">
@@ -103,9 +107,14 @@ export function DealsTable({
         {deals.map((deal) => (
           <TableRow key={deal.id}>
             <TableCell className={cn(COLUMNS.title, 'font-medium')}>
-              <span className="block truncate" title={deal.title}>
-                {deal.title}
-              </span>
+              {(() => {
+                const title = (
+                  <span className="block truncate" title={deal.title}>
+                    {deal.title}
+                  </span>
+                );
+                return titleLink ? titleLink(deal, title) : title;
+              })()}
               {/* Below md the client has no column of its own, below sm the amount neither. */}
               <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-normal text-muted-foreground md:hidden">
                 <span className="min-w-0 truncate">

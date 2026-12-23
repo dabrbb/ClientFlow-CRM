@@ -93,6 +93,17 @@ export function DealsPage() {
         onSort={onSort}
         onPage={onPage}
         onClear={onClear}
+        titleLink={(deal, children) => (
+          // The list state travels with the link, so "Back to deals" restores this exact view.
+          <Link
+            to="/deals/$dealId"
+            params={{ dealId: String(deal.id) }}
+            search={params}
+            className="block rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {children}
+          </Link>
+        )}
         clientLink={(client, children) => (
           <Link
             to="/clients/$clientId"

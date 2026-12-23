@@ -357,7 +357,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan**
 - [ ] Public demo deployment
-- [ ] Web frontend (done: scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing and managers, archive and restore, a read-only Deals list; the Tasks, Activity and Users screens and creating or editing deals are not)
+- [ ] Web frontend (done: scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing and managers, archive and restore, a read-only Deals list and deal card; the Tasks, Activity and Users screens and creating or editing deals are not)
 
 ## Author
 

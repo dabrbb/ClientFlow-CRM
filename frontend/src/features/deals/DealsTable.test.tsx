@@ -90,6 +90,15 @@ describe('DealsTable', () => {
     expect(out.match(/href="\/clients\/7"/g)).toHaveLength(2);
   });
 
+  it('wraps the title with titleLink, and shows plain text without it', () => {
+    const out = html([deal({ id: 12, title: 'Big one' })], {
+      titleLink: (d, children) => <a href={`/deals/${d.id}`}>{children}</a>,
+    });
+    expect(out).toContain('<a href="/deals/12">');
+    expect(out.match(/href="\/deals\/12"/g)).toHaveLength(1);
+    expect(html([deal({ title: 'Big one' })])).not.toContain('href="/deals/');
+  });
+
   it('renders the client name as plain text without clientLink', () => {
     expect(html([deal()])).not.toContain('<a ');
   });

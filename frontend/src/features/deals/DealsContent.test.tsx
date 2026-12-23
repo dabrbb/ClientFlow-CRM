@@ -53,6 +53,27 @@ describe('DealsContent', () => {
     for (const stage of dealStageValues) expect(out).toContain(`>${STAGE_LABELS[stage]}</span>`);
   });
 
+  it('passes titleLink and clientLink on to the table', () => {
+    const out = renderToStaticMarkup(
+      <DealsContent
+        isAdmin
+        params={DEALS_PAGE_DEFAULTS}
+        onSort={vi.fn()}
+        onPage={vi.fn()}
+        resource={{
+          status: 'success',
+          data: [deal({ id: 31, title: 'Linked' })],
+          error: null,
+          reload,
+        }}
+        titleLink={(d, children) => <a href={`/deals/${d.id}`}>{children}</a>}
+        clientLink={(c, children) => <a href={`/clients/${c.id}`}>{children}</a>}
+      />,
+    );
+    expect(out).toContain('href="/deals/31"');
+    expect(out).toContain('href="/clients/1"');
+  });
+
   it('says there are no deals, differently for an admin and a manager', () => {
     expect(html({ data: [] }, {}, true)).toContain('There are no deals yet.');
     expect(html({ data: [] }, {}, false)).toContain('There are no deals on your clients yet.');
