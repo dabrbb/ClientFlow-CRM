@@ -3,15 +3,18 @@ import { Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ActionNotice } from '@/features/clients/ActionNotice';
+import type { DealNotice } from '@/features/deals/deal-notice';
 import { DealCard } from '@/features/deals/DealDetailsContent';
 import { EditDealPanel } from '@/features/deals/EditDealPanel';
+import { DEAL_NOTICE_ID, StageChangeAction } from '@/features/deals/StageChangeAction';
 import { STAGE_LABELS } from '@/lib/labels';
 import { dealsApi, type Deal, type UpdateDealBody } from '@/lib/api/endpoints/deals';
 import { useApiAction } from '@/lib/use-api-action';
 
 // A deal's card with an Edit button. The same for an admin and a manager, and for an open or a
 // closed deal: the API decides who may change which deal (anyone else gets 404) and its answer is
-// shown if the change is refused. The client and the stage are shown but never edited here.
+// shown if the change is refused. The fields are edited in a form; the stage is moved on its own
+// (StageChangeAction), and the client is never changed. One notice serves both.
 export function EditableDealCard({
   deal,
   onBaseline,
@@ -23,7 +26,14 @@ export function EditableDealCard({
   clientLink?: (client: Deal['client'], children: ReactNode) => ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState<number | null>(null);
+  // What the last save or stage change said; one slot, so two messages are never on screen at once.
+  const [notice, setNotice] = useState<{
+    tone: DealNotice['tone'];
+    message: string;
+    key: number;
+  } | null>(null);
+  const say = (tone: DealNotice['tone'], message: string) =>
+    setNotice((previous) => ({ tone, message, key: (previous?.key ?? 0) + 1 }));
   const editButton = useRef<HTMLButtonElement>(null);
   const update = useApiAction((body: UpdateDealBody) => dealsApi.update(deal.id, body));
   const reread = useApiAction<void, Awaited<ReturnType<typeof dealsApi.get>>>(() =>
@@ -67,7 +77,7 @@ export function EditableDealCard({
             }}
             onSaved={(next) => {
               leaveEditing();
-              setSaved((count) => (count ?? 0) + 1);
+              say('success', 'Changes saved.');
               onBaseline(next);
             }}
             onCancel={leaveEditing}
@@ -79,30 +89,40 @@ export function EditableDealCard({
 
   return (
     <div className="grid gap-4">
-      {saved !== null && (
+      {notice && (
         <ActionNotice
-          key={saved}
-          tone="success"
-          message="Changes saved."
-          onDismiss={() => setSaved(null)}
+          key={notice.key}
+          id={DEAL_NOTICE_ID}
+          tone={notice.tone}
+          message={notice.message}
+          onDismiss={() => setNotice(null)}
         />
       )}
       <DealCard
         deal={deal}
         clientLink={clientLink}
         action={
-          <Button
-            ref={editButton}
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setSaved(null);
-              setEditing(true);
-            }}
-          >
-            <Pencil aria-hidden="true" />
-            Edit
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              ref={editButton}
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setNotice(null);
+                setEditing(true);
+              }}
+            >
+              <Pencil aria-hidden="true" />
+              Edit
+            </Button>
+            <StageChangeAction
+              deal={deal}
+              onResult={({ notice: result, baseline }) => {
+                if (baseline) onBaseline(baseline);
+                say(result.tone, result.message);
+              }}
+            />
+          </div>
         }
       />
     </div>
