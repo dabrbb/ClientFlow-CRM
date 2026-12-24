@@ -1,8 +1,9 @@
 # ClientFlow CRM: frontend
 
-The web client of ClientFlow CRM. **Status: stages F0 to F11 are done** (app shell, sign-in,
+The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
-managers, archive and restore, a read-only Deals list and deal card). Tasks, Activity and Users are still "Coming soon" placeholders.
+managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
+between stages). Notes, Tasks, Activity and Users are not in the interface yet: Tasks, Activity and Users are "Coming soon" placeholders.
 
 ## Stack
 
@@ -88,7 +89,9 @@ or not an `http(s)` URL. Changing `.env` needs a dev-server restart.
 | `npm test` / `test:watch`         | Vitest (run once / watch)                        |
 | `npm run api:types`               | regenerate `src/api/schema.ts` from the live API |
 
-After F11 the suite has 1048 tests in 63 files.
+After F12 the suite has 1288 tests in 77 files. The pieces that need a page (the dialogs, the deal card with its
+notice and focus) are not unit-tested: the tests render with `renderToStaticMarkup`, which has no effects and no
+Radix portals, so those parts were checked in a real browser instead (scripts kept outside the repository).
 
 ## API client
 
@@ -371,8 +374,10 @@ the same client is not locked on the server (the loser sees a 404).
 ## Deals
 
 `/deals` lists every deal the signed-in user may see: a manager sees the deals of the clients assigned
-to them, an admin sees all of them (deals of archived clients are hidden from everyone). It is
-**read-only**: a deal can be opened (see "Deal card" below) but not created or changed from the interface yet.
+to them, an admin sees all of them (deals of archived clients are hidden from everyone). A deal
+can be opened (see "Deal card" below) and created from the **New deal** button above the table (see "Creating a
+deal"); it is edited and moved between stages on its card ("Editing a deal", "Changing the stage"). A deal is never
+deleted: the API has no delete route for deals.
 
 | Part      | What it does                                                                                                                                                                                                      |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -415,7 +420,94 @@ Known limits: the table scales to a few thousand deals (everything is loaded and
   wrapper over the same function).
 - **Other states.** A named skeleton ("Loading deal"); any other error shows its message with "Try again"; the old
   card stays while a reload runs.
-- Not in F11: editing, stage change, notes and tasks on the card (later stages).
+- **Actions.** Next to the title the card has **Edit** and **Change stage** (or, for a deal in a final stage, a short
+  note instead of the second button). They are the same for an admin and a manager; the API decides who may change
+  which deal and answers 404 for any deal the caller cannot see. Notes and tasks on the card are not built yet.
+
+### Creating a deal
+
+The **New deal** button on `/deals` opens a dialog. It is shown to both roles; the API is the real guard (a deal can
+only be created on a client the caller works with: for an admin any active client). Nothing is sent until the form is valid.
+
+| Field               | Rule                                                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title               | Required, 2 to 100 characters after trimming (counted like the API does, in UTF-16 units, so an emoji is 2).                                                                                                    |
+| Client              | Required. The chooser reads `GET /clients` (the first page of at most 100, by name); typing sends a search to the API and the chooser says when the list is cut short. A deal's client cannot be changed later. |
+| Stage               | New (default), Qualification or Negotiation. The API would accept any stage at creation; the form offers only the open ones on purpose (a deal is closed with Change stage, with a confirmation).               |
+| Value               | Optional. A positive number with a dot and at most 2 decimals, up to 9,999,999,999,999.99. A comma is refused with a hint.                                                                                      |
+| Expected close date | Optional. A real calendar date as `YYYY-MM-DD`, in the past too.                                                                                                                                                |
+
+A person with no clients cannot make a deal: an admin is told to create one first, a manager is pointed to the client pool.
+The request (`dealsApi.create`) sends the trimmed title, the stage and the client; a blank value or date is left out
+(the API refuses an empty string).
+
+| Answer                | What the user sees                                                                                                                                                                                                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 201                   | The dialog closes. The page says "… was created." with an **Open deal** link (it carries the list's URL state) and the list is loaded once. The page and the filters are not changed: if the list's own search or filters would not show the new deal, the message adds that it is hidden by them. |
+| 400, 403, 404         | The dialog stays open with the reason: fields the API names are marked, 403 "You are not allowed to create deals.", 404 "This client is no longer available to you … Choose another client." The typed values are kept.                                                                            |
+| network, timeout, 5xx | **Unknown outcome.** The dialog closes, the list is loaded once and a warning says the deal may already exist and a second submit can create a duplicate. No automatic retry (the API does not check for duplicates, so the request is not repeatable).                                            |
+
+While a request runs the fields are disabled, a second submit does nothing and the dialog cannot be closed, so there is exactly one POST.
+
+### Editing a deal
+
+**Edit** replaces the card with a form for the title, the value and the expected close date (the form says the client
+and the stage are not changed there). It is available for open and for closed (Won, Lost) deals: a closed deal keeps
+its other fields editable, only its stage is locked.
+
+- **What is sent.** Only the fields that changed, through `PATCH /deals/:id` (`toUpdateBody`). A cleared value or close
+  date is sent as `null`, which removes it; the title cannot be empty. When nothing changed no request is made (never an
+  empty PATCH, which the API refuses with 400). Sending the same values twice gives the same result, so a retry is safe.
+- **Validation** uses the same rules as the creation form, checked only for the fields the user changed, so an old
+  value that this form would not accept does not stop them from saving something else. The API's own refusals are shown
+  next to the field they name.
+- **Success.** The card is replaced with the PATCH answer (no second GET), "Changes saved." is shown and focus returns to Edit.
+- **A failed save keeps everything that was typed.** A 400 marks the fields the API names (or says the data was not
+  accepted), a 403 shows the API's text, and a 404 says the deal is no longer available to you and keeps the form.
+- **Unknown outcome or conflict.** After a network failure, a timeout or a 5xx (and after a 409) the deal is read
+  **once**. The card behind the form is brought up to date, the typed values are left alone, and the form says whether the
+  change is already saved ("the deal has these values now"), is not, or could not be checked. The PATCH is never repeated by
+  the code: only the user pressing Save again sends it.
+- **Unsaved changes.** Cancel asks "Discard your changes?" when something was typed; leaving the page (a link, Back,
+  closing the tab) asks too (`UnsavedChangesGuard`, shared with the client form).
+
+### Changing the stage
+
+Moving a deal is a separate action (**Change stage**), not a field of the edit form: a refused move (409) can then never
+lose other edits, and the button is hidden while the fields are being edited. The dialog lists every stage except the
+current one.
+
+- **The rule** is the API's: **Won and Lost are final**. From New, Qualification or Negotiation any other stage is
+  allowed (skipping and going back are fine). A deal in a final stage has no button; the card shows "This stage is final
+  and can no longer be changed." Its other fields can still be edited. The rule is enforced by the API too: a forbidden move is a 409
+  ("A WON deal cannot move to NEW: WON and LOST are final stages") and nothing in that request is applied.
+- **Ordinary moves** (to New, Qualification or Negotiation) need no extra question: choose the stage and press
+  "Move to …". **Won and Lost** show a warning that the stage cannot be changed again and a button that says what it does
+  ("Mark as won", "Mark as lost", the latter styled as destructive). Cancel is the first focused button, so Enter does nothing risky.
+- **The request** is one `PATCH /deals/:id` with only `{ "stage": … }` (`toStageBody`). The sequence (one PATCH, at most
+  one read, never a second PATCH) is a pure function, `performStageChange`, so it is tested by counting calls.
+
+| Answer                | What happens                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 200                   | The dialog closes, the card shows the PATCH answer (no GET) and "Stage changed to X." appears.                                                                                                                                                                            |
+| 400, 403              | The dialog stays open and shows the reason; the chosen stage is kept and the user may try again.                                                                                                                                                                          |
+| 404                   | The dialog closes and the notice says the deal is no longer available to you. No read.                                                                                                                                                                                    |
+| 409                   | One read of the deal. The card shows the real stage and the notice carries the API's text plus "The deal is in X." (for example, when someone else already closed it).                                                                                                    |
+| network, timeout, 5xx | One read. If the deal is in the target stage the change did happen (success). If it is in another stage, a warning says it is still in X and the user may choose again. If the read fails too, the warning says the outcome is unknown; the server's text is never shown. |
+
+The dialog stays open and locked for the whole sequence (the PATCH and the read that may follow), so a double or triple
+click sends one request and an answer cannot be lost. Edit and Change stage share **one notice** on the card
+(`id="deal-notice"`): it replaces the previous message, and pressing Edit clears it. Focus goes back to **Change stage** after an ordinary move, and to the
+notice after a move to Won or Lost, because the button is gone by then.
+
+### Known limits of deal writes
+
+- **No protection against two people changing a deal at once.** The API has no version check (last write wins), except that
+  the final-stage rule is enforced, so a move out of Won or Lost made from a stale page is refused (409) and the card then shows the real stage.
+- An unknown outcome that is followed by a read showing the target stage is reported as success even if another user made the same change.
+- Leaving the page (browser Back) while a request is running loses its answer, like every other write in the app.
+- A created deal cannot be deleted, a deal's client cannot be changed, and the stage history is not shown (the API's activity
+  log records `CHANGE_STAGE` and `UPDATE`, and the Activity page is still a placeholder).
 
 ## Authentication
 
@@ -467,15 +559,15 @@ src/
   components/                    SearchBox (list search input) and table-parts (SortableHead, EmptyValue), shared by Clients and Deals
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
-  features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content) and the deal card (DealDetailsContent, deal-id)
+  features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
-  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Login) and placeholders for the other sections
+  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Login) and placeholders for the other sections
   hooks/use-mobile.ts            breakpoint hook used by the sidebar
   lib/api/                       axios client, ApiError, one file per group of endpoints (endpoints/)
   lib/auth/                      tokens, refresh, session store, safe redirect
   lib/format.ts, lib/labels.ts   shared number/date formatting and enum labels
   lib/use-api-resource.ts        the loading hook used by every screen that reads
-  lib/use-api-action.ts          the writing hook (one request at a time, no retry, no cache), used by Claim, New client, Edit, Add/Remove manager, Archive and Restore
+  lib/use-api-action.ts          the writing hook (one request at a time, no retry, no cache), used by Claim, New client, Edit client, Add/Remove manager, Archive, Restore, and for deals New deal, Edit deal and Change stage
   lib/env.ts                     reads and checks VITE_API_URL
   lib/utils.ts                   cn() helper (generated by shadcn)
 ```

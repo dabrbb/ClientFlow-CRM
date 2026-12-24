@@ -1,6 +1,6 @@
 # ClientFlow CRM: backend
 
-A REST API for a small-team CRM: clients, deals and tasks, with JWT authentication, roles and per-client access. Built with **NestJS 11**, **Prisma 6** and **PostgreSQL**, documented with Swagger/OpenAPI. There is no frontend in this repository.
+A REST API for a small-team CRM: clients, deals and tasks, with JWT authentication, roles and per-client access. Built with **NestJS 11**, **Prisma 6** and **PostgreSQL**, documented with Swagger/OpenAPI. A web client (React + Vite) lives in `frontend/` and is still in progress; it talks to this API only over HTTP and needs `CORS_ORIGIN=http://localhost:5173`. See [frontend/README.md](../frontend/README.md).
 
 The project overview, the architecture diagram, the roadmap and the **Docker Compose** setup are in the [root README](../README.md). This file covers what the backend does, how to run it without Docker, the seed and the commands.
 
