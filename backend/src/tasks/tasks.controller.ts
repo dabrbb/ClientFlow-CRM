@@ -75,12 +75,16 @@ export class TasksController {
     summary: 'Update a task, or hand it over',
     description:
       'Send at least one field. title, status and assigneeId cannot be null; null clears ' +
-      "description and dueDate. Handing over (assigneeId) follows the creation rules. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
+      'description and dueDate. Handing over (assigneeId) follows the creation rules. Reopening a ' +
+      'DONE or CANCELLED task with a deal needs an assignee who still works with the client: ' +
+      'otherwise send a new assigneeId in the same request (409 without it). ' +
+      "A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
   })
   @ApiOkResponse({ type: TaskResponseDto })
   @ApiError(400, "Invalid body, or the new assignee is not assigned to the deal's client")
   @ApiError(403, 'A manager handed a task without a deal to someone else')
   @ApiError(404, 'The task or the new assignee does not exist, or the caller may not see the task')
+  @ApiError(409, 'Reopening a task whose assignee no longer works with the client')
   async update(
     @Param('id', ParseIdPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateTaskDto,
@@ -94,10 +98,13 @@ export class TasksController {
   @ApiOperation({
     summary: 'Change the status of a task',
     description:
-      "Shortcut for PATCH /tasks/{id} with only a status. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
+      'Shortcut for PATCH /tasks/{id} with only a status. A DONE or CANCELLED task whose assignee ' +
+      'no longer works with the client cannot be reopened here (409): use PATCH /tasks/{id} with ' +
+      "status and a new assigneeId. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.",
   })
   @ApiOkResponse({ type: TaskResponseDto })
   @ApiErrors(400, 404)
+  @ApiError(409, 'Reopening a task whose assignee no longer works with the client')
   async updateStatus(
     @Param('id', ParseIdPipe) id: number,
     @Body() dto: UpdateTaskStatusDto,

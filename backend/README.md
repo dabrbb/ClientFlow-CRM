@@ -101,7 +101,7 @@ Clients are never physically deleted. Archiving sets `Client.deletedAt`, and res
 | GET | `/tasks` | signed in | Tasks you may see; `?mine=true` for those assigned to you |
 | GET | `/tasks/:id` | see rules | Get a task |
 | PATCH | `/tasks/:id` | see rules | Update a task, or hand it over with `assigneeId` |
-| PATCH | `/tasks/:id/status` | see rules | Change only the status |
+| PATCH | `/tasks/:id/status` | see rules | Change only the status (409 when reopening a task whose assignee has left the client: use `PATCH /tasks/:id` with `status` and a new `assigneeId`) |
 | GET | `/dashboard` | signed in | `clients`, `activeDeals`, `wonDeals`, `lostDeals`, `tasksToday`, `revenue` |
 | GET | `/activity` | **ADMIN** | Activity log: `page`, `limit`, `entity`, `entityId`, `action`, `userId`, `createdAfter`, `createdBefore` |
 

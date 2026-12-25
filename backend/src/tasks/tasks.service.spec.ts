@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma, Role, Task, TaskStatus } from '@prisma/client';
 import type { JwtPayload } from 'src/auth/interfaces/jwt-payload.interface';
@@ -485,7 +490,7 @@ describe('TasksService', () => {
       expect(tasksRepository.update).not.toHaveBeenCalled();
     });
 
-    // There are no transition rules yet: any status may follow any other, including itself.
+    // The task has no deal, so its assignee always sees it: any status may follow any other.
     it.each(transitions)('allows %s -> %s', async (from, to) => {
       givenTask(makeTask({ status: from }), makeTask({ status: to }));
 
@@ -493,6 +498,132 @@ describe('TasksService', () => {
 
       expect(tasksRepository.update.mock.calls[0]).toStrictEqual([5, { status: to }]);
       expect(result.status).toBe(to);
+    });
+  });
+
+  describe('reopening a task of a deal', () => {
+    const { TODO, IN_PROGRESS, DONE, CANCELLED } = TaskStatus;
+    const statuses = Object.values(TaskStatus);
+    const transitions = statuses.flatMap((from) =>
+      statuses.map((to): [TaskStatus, TaskStatus] => [from, to]),
+    );
+    // Written by hand on purpose, so the test does not repeat the condition it checks.
+    const reopenings: [TaskStatus, TaskStatus][] = [
+      [DONE, TODO],
+      [DONE, IN_PROGRESS],
+      [CANCELLED, TODO],
+      [CANCELLED, IN_PROGRESS],
+    ];
+    const isReopening = ([from, to]: [TaskStatus, TaskStatus]) =>
+      reopenings.some(([a, b]) => a === from && b === to);
+    const conflict = new ConflictException(
+      'The assignee no longer works with this client. Hand the task over (assigneeId) when reopening it',
+    );
+
+    describe('when the assignee has left the client', () => {
+      beforeEach(() => {
+        clientsService.isAssigned.mockResolvedValue(false);
+      });
+
+      it.each(transitions.filter(isReopening))(
+        '%s -> %s is a conflict on both routes and changes nothing',
+        async (from, to) => {
+          tasksRepository.findById.mockResolvedValue(withDeal({ status: from }));
+
+          await expect(service.updateTaskStatus(5, to, manager)).rejects.toThrow(conflict);
+          await expect(
+            service.updateTask(5, { status: to, title: 'Renamed' }, manager),
+          ).rejects.toThrow(conflict);
+
+          // client 3 of the deal, user 2 who holds the task
+          expect(clientsService.isAssigned.mock.calls).toEqual([
+            [3, 2],
+            [3, 2],
+          ]);
+          expect(tasksRepository.update).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each(transitions.filter((pair) => !isReopening(pair)))(
+        '%s -> %s is still allowed',
+        async (from, to) => {
+          givenTask(withDeal({ status: from }), withDeal({ status: to }));
+
+          await service.updateTaskStatus(5, to, manager);
+
+          expect(tasksRepository.update.mock.calls[0]).toStrictEqual([5, { status: to }]);
+          expect(clientsService.isAssigned).not.toHaveBeenCalled();
+        },
+      );
+
+      it('holds an admin to the same rule', async () => {
+        tasksRepository.findById.mockResolvedValue(withDeal({ status: DONE }));
+
+        await expect(service.updateTaskStatus(5, TODO, admin)).rejects.toThrow(conflict);
+        expect(tasksRepository.update).not.toHaveBeenCalled();
+      });
+
+      it.each([DONE, CANCELLED])('lets the other fields of a %s task change', async (status) => {
+        givenTask(withDeal({ status }));
+
+        await service.updateTask(5, { title: 'Renamed', dueDate: null }, manager);
+
+        expect(tasksRepository.update.mock.calls[0]).toStrictEqual([
+          5,
+          { title: 'Renamed', dueDate: null },
+        ]);
+        expect(clientsService.isAssigned).not.toHaveBeenCalled();
+      });
+
+      it.each([manager, admin])('reopens and hands over in one request ($role)', async (actor) => {
+        // Only the new assignee, user 8, works with the client.
+        clientsService.isAssigned.mockImplementation((_client, user) =>
+          Promise.resolve(user === 8),
+        );
+        givenTask(withDeal({ status: DONE }));
+
+        await service.updateTask(5, { status: TODO, assigneeId: 8 }, actor);
+
+        expect(tasksRepository.update.mock.calls[0]).toStrictEqual([
+          5,
+          { status: TODO, assignee: { connect: { id: 8 } } },
+        ]);
+      });
+
+      it.each([
+        ['another user who is not on the client', 8],
+        ['the same user who has left', 2],
+      ])('answers 400 when the assigneeId sent is %s', async (_label, assigneeId) => {
+        tasksRepository.findById.mockResolvedValue(withDeal({ status: DONE }));
+
+        await expect(service.updateTask(5, { status: TODO, assigneeId }, manager)).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(tasksRepository.update).not.toHaveBeenCalled();
+      });
+    });
+
+    it.each(reopenings)(
+      '%s -> %s is allowed while the assignee works with the client',
+      async (from, to) => {
+        givenTask(withDeal({ status: from }), withDeal({ status: to }));
+
+        await service.updateTaskStatus(5, to, manager);
+
+        expect(clientsService.isAssigned).toHaveBeenCalledWith(3, 2);
+        expect(tasksRepository.update.mock.calls[0]).toStrictEqual([5, { status: to }]);
+      },
+    );
+
+    it.each(reopenings)('%s -> %s needs no check for a task without a deal', async (from, to) => {
+      clientsService.isAssigned.mockResolvedValue(false);
+      givenTask(makeTask({ status: from }), makeTask({ status: to }));
+
+      await service.updateTaskStatus(5, to, manager);
+
+      expect(dealsService.getDealForActor).not.toHaveBeenCalled();
+      expect(clientsService.isAssigned).not.toHaveBeenCalled();
+      expect(tasksRepository.update).toHaveBeenCalledTimes(1);
     });
   });
 

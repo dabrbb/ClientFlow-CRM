@@ -428,7 +428,7 @@ export interface paths {
         head?: never;
         /**
          * Update a task, or hand it over
-         * @description Send at least one field. title, status and assigneeId cannot be null; null clears description and dueDate. Handing over (assigneeId) follows the creation rules. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.
+         * @description Send at least one field. title, status and assigneeId cannot be null; null clears description and dueDate. Handing over (assigneeId) follows the creation rules. Reopening a DONE or CANCELLED task with a deal needs an assignee who still works with the client: otherwise send a new assigneeId in the same request (409 without it). A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.
          */
         patch: operations["TasksController_update"];
         trace?: never;
@@ -448,7 +448,7 @@ export interface paths {
         head?: never;
         /**
          * Change the status of a task
-         * @description Shortcut for PATCH /tasks/{id} with only a status. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.
+         * @description Shortcut for PATCH /tasks/{id} with only a status. A DONE or CANCELLED task whose assignee no longer works with the client cannot be reopened here (409): use PATCH /tasks/{id} with status and a new assigneeId. A task the caller may not see is reported as 404 with the same body as a missing one: a task with a deal is visible to everyone assigned to the deal's client, a task without a deal only to its assignee and admins; tasks of an archived client are hidden.
          */
         patch: operations["TasksController_updateStatus"];
         trace?: never;
@@ -2370,6 +2370,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description Reopening a task whose assignee no longer works with the client */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     TasksController_updateStatus: {
@@ -2415,6 +2424,15 @@ export interface operations {
             };
             /** @description The record does not exist, or the caller is not allowed to see it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Reopening a task whose assignee no longer works with the client */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -27,6 +27,12 @@ describe('Activity log through the real AppModule', () => {
       updateMany: jest.fn<Promise<Prisma.BatchPayload>, [Prisma.ClientUpdateManyArgs]>(),
       findFirst: jest.fn<Promise<Client | null>, [Prisma.ClientFindFirstArgs]>(),
     },
+    clientManager: { count: jest.fn<Promise<number>, [Prisma.ClientManagerCountArgs]>() },
+    deal: { findFirst: jest.fn<Promise<unknown>, [Prisma.DealFindFirstArgs]>() },
+    task: {
+      findFirst: jest.fn<Promise<unknown>, [Prisma.TaskFindFirstArgs]>(),
+      update: jest.fn<Promise<unknown>, [Prisma.TaskUpdateArgs]>(),
+    },
     activityLog: {
       createMany: jest.fn<Promise<Prisma.BatchPayload>, [Prisma.ActivityLogCreateManyArgs]>(),
     },
@@ -129,6 +135,49 @@ describe('Activity log through the real AppModule', () => {
     await createClient(adminToken).expect(500);
 
     expect(prisma.activityLog.createMany).not.toHaveBeenCalled();
+  });
+
+  describe('reopening a task whose assignee has left the client', () => {
+    const deal = { id: 8, title: 'Deal', stage: 'NEW', value: null };
+
+    beforeEach(() => {
+      prisma.task.findFirst.mockResolvedValue({
+        id: 9,
+        status: 'DONE',
+        assignee: { id: 3, name: 'Left', email: 'left@example.com', role: Role.MANAGER },
+        deal,
+      });
+      prisma.deal.findFirst.mockResolvedValue({
+        ...deal,
+        expectedCloseDate: null,
+        client: createdClient,
+      });
+      prisma.clientManager.count.mockResolvedValue(0);
+    });
+
+    it.each(['/tasks/9', '/tasks/9/status'])(
+      'PATCH %s is a 409: nothing is updated and nothing is logged',
+      async (url) => {
+        const res = await request(app.getHttpServer())
+          .patch(url)
+          .set('Authorization', `Bearer ${managerToken}`)
+          .send({ status: 'TODO' })
+          .expect(409);
+
+        expect(res.body).toMatchObject({
+          statusCode: 409,
+          error: 'Conflict',
+          message:
+            'The assignee no longer works with this client. Hand the task over (assigneeId) when reopening it',
+          path: url,
+        });
+        expect(prisma.clientManager.count).toHaveBeenCalledWith({
+          where: { clientId: 5, userId: 3 },
+        });
+        expect(prisma.task.update).not.toHaveBeenCalled();
+        expect(prisma.activityLog.createMany).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('archiving and restoring a client', () => {

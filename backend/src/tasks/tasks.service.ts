@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -17,6 +18,9 @@ import { TaskFilters, TasksRepository } from './tasks.repository';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { TaskResponseDto } from './dto/task-response.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+
+const isOpen = (status: TaskStatus): boolean =>
+  status === TaskStatus.TODO || status === TaskStatus.IN_PROGRESS;
 
 @Injectable()
 export class TasksService {
@@ -47,6 +51,27 @@ export class TasksService {
 
     if (actor.role !== Role.ADMIN && assigneeId !== actor.sub) {
       throw new ForbiddenException('A task without a deal can only be assigned to yourself');
+    }
+  }
+
+  // A manager may leave a client while holding only closed tasks. Reopening one of them must not
+  // give open work to someone who can no longer see it, so it has to be handed over first.
+  private async checkReopening(
+    task: TaskResponseDto,
+    status: TaskStatus | undefined,
+    actor: JwtPayload,
+  ): Promise<void> {
+    if (!task.deal || status === undefined || isOpen(task.status) || !isOpen(status)) {
+      return;
+    }
+
+    const deal = await this.dealsService.getDealForActor(task.deal.id, actor);
+
+    if (!(await this.clientsService.isAssigned(deal.client.id, task.assignee.id))) {
+      throw new ConflictException(
+        'The assignee no longer works with this client. ' +
+          'Hand the task over (assigneeId) when reopening it',
+      );
     }
   }
 
@@ -114,6 +139,8 @@ export class TasksService {
         : null;
 
       await this.checkAssignee(dto.assigneeId, deal, actor);
+    } else {
+      await this.checkReopening(current, dto.status, actor);
     }
 
     const { assigneeId, dueDate, ...rest } = dto;
