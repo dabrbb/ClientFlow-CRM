@@ -1,15 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { TaskStatus } from '@prisma/client';
 import {
-  IsDateString,
   IsEnum,
   IsInt,
   IsOptional,
   IsPositive,
   IsString,
   Length,
+  Max,
   ValidateIf,
 } from 'class-validator';
+import { INT4_MAX } from 'src/common/validation/int4';
+import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsDueDate } from './due-date.decorator';
 
 export class UpdateTaskDto {
   // title and status are required columns, so null is a 400 for them; description and dueDate
@@ -22,12 +25,14 @@ export class UpdateTaskDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
+  @NoNullCharacter()
   title?: string;
 
   @ApiPropertyOptional({ type: String, minLength: 2, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @Length(2, 1000)
+  @NoNullCharacter()
   description?: string | null;
 
   @ApiPropertyOptional({
@@ -43,10 +48,11 @@ export class UpdateTaskDto {
     type: String,
     format: 'date-time',
     nullable: true,
-    description: 'null clears the due date',
+    description:
+      'YYYY-MM-DD (UTC midnight) or an ISO 8601 date-time ending with Z or an offset such as ' +
+      '+03:00. A date-time without a zone is rejected. null clears the due date.',
   })
-  @IsOptional()
-  @IsDateString()
+  @IsDueDate()
   dueDate?: string | null;
 
   // ValidateIf instead of IsOptional: the assignee column is required, so null must be a 400.
@@ -59,5 +65,6 @@ export class UpdateTaskDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsInt()
   @IsPositive()
+  @Max(INT4_MAX)
   assigneeId?: number;
 }

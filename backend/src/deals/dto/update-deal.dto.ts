@@ -9,6 +9,7 @@ import {
   Length,
   ValidateIf,
 } from 'class-validator';
+import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
 import { IsExpectedCloseDate } from './expected-close-date.decorator';
 
 export class UpdateDealDto {
@@ -21,6 +22,7 @@ export class UpdateDealDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
+  @NoNullCharacter()
   title?: string;
 
   @ApiPropertyOptional({

@@ -405,14 +405,15 @@ describe('The documented contract against the real code', () => {
         .get(JwtService, { strict: false })
         .signAsync({ sub: 1, email: 'admin@example.com', role: Role.ADMIN });
 
-    // Every route with a numeric path id answers 400 for a non-numeric one, before any lookup.
+    // Every route with a numeric path id answers 400, before any lookup, for one that is not a
+    // number or does not fit the id column.
     it.each(
-      Object.entries(STATUS_TABLE)
-        .filter(([key]) => key.includes('{') && STATUS_TABLE[key][1].includes(400))
-        .map(([key]) => key),
-    )('%s answers 400 for a non-numeric id, in the documented error shape', async (key) => {
+      Object.keys(STATUS_TABLE)
+        .filter((key) => key.includes('{') && STATUS_TABLE[key][1].includes(400))
+        .flatMap((key) => ['abc', '2147483648', '3000000000'].map((id) => [key, id])),
+    )('%s answers 400 for the id %s, in the documented error shape', async (key, id) => {
       const [method, template] = key.split(' ');
-      const url = template.replace(/\{[^}]+\}/g, 'abc');
+      const url = template.replace(/\{[^}]+\}/g, id);
       const token = await adminToken();
 
       const res = await request(app.getHttpServer())

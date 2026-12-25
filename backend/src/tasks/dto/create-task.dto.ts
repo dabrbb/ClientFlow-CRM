@@ -1,35 +1,49 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TaskStatus } from '@prisma/client';
 import {
-  IsDateString,
   IsEnum,
   IsInt,
   IsOptional,
   IsPositive,
   IsString,
   Length,
+  Max,
+  ValidateIf,
 } from 'class-validator';
+import { INT4_MAX } from 'src/common/validation/int4';
+import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsDueDate } from './due-date.decorator';
 
 export class CreateTaskDto {
   @ApiProperty({ minLength: 2, maxLength: 100, example: 'Call the client' })
   @IsString()
   @Length(2, 100)
+  @NoNullCharacter()
   title!: string;
 
   @ApiPropertyOptional({ minLength: 2, maxLength: 1000 })
   @IsOptional()
   @IsString()
   @Length(2, 1000)
+  @NoNullCharacter()
   description?: string;
 
+  // status and dealId may be left out, but an explicit null is rejected; IsOptional would let it
+  // through to the database.
   @ApiPropertyOptional({ enum: TaskStatus, enumName: 'TaskStatus', default: TaskStatus.TODO })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsEnum(TaskStatus)
   status?: TaskStatus;
 
-  @ApiPropertyOptional({ type: String, format: 'date-time', example: '2026-12-01T10:00:00Z' })
-  @IsOptional()
-  @IsDateString()
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    description:
+      'YYYY-MM-DD (UTC midnight) or an ISO 8601 date-time ending with Z or an offset such as ' +
+      '+03:00. A date-time without a zone is rejected.',
+    example: '2026-12-01T10:00:00Z',
+  })
+  @IsDueDate()
   dueDate?: string;
 
   @ApiProperty({
@@ -40,16 +54,19 @@ export class CreateTaskDto {
   })
   @IsInt()
   @IsPositive()
+  @Max(INT4_MAX)
   assigneeId!: number;
 
   @ApiPropertyOptional({
     description:
       "Deal the task belongs to. A task with a deal is visible to everyone assigned to the deal's " +
-      'client; a task without a deal only to its assignee and admins.',
+      'client; a task without a deal only to its assignee and admins. Leave the field out for a ' +
+      'task without a deal: null is rejected.',
     example: 8,
   })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsInt()
   @IsPositive()
+  @Max(INT4_MAX)
   dealId?: number;
 }

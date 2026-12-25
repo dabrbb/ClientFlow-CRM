@@ -832,6 +832,7 @@ export interface components {
             status: components["schemas"]["TaskStatus"];
             /**
              * Format: date-time
+             * @description YYYY-MM-DD (UTC midnight) or an ISO 8601 date-time ending with Z or an offset such as +03:00. A date-time without a zone is rejected.
              * @example 2026-12-01T10:00:00Z
              */
             dueDate?: string;
@@ -841,7 +842,7 @@ export interface components {
              */
             assigneeId: number;
             /**
-             * @description Deal the task belongs to. A task with a deal is visible to everyone assigned to the deal's client; a task without a deal only to its assignee and admins.
+             * @description Deal the task belongs to. A task with a deal is visible to everyone assigned to the deal's client; a task without a deal only to its assignee and admins. Leave the field out for a task without a deal: null is rejected.
              * @example 8
              */
             dealId?: number;
@@ -904,7 +905,7 @@ export interface components {
             status?: components["schemas"]["TaskStatus"];
             /**
              * Format: date-time
-             * @description null clears the due date
+             * @description YYYY-MM-DD (UTC midnight) or an ISO 8601 date-time ending with Z or an offset such as +03:00. A date-time without a zone is rejected. null clears the due date.
              */
             dueDate?: string | null;
             /** @description Hands the task over. Same rules as on creation: with a deal, only a user assigned to the deal's client (400 otherwise); without a deal, a manager may name only themselves (403 otherwise). Cannot be null. */

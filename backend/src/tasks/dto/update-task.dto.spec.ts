@@ -33,6 +33,21 @@ describe('UpdateTaskDto', () => {
     await expect(parse({ dealId: 3 })).rejects.toMatchObject(rejectedFor);
   });
 
+  // The full list of formats is in due-date.decorator.spec.ts; this proves the rule is applied here.
+  it.each(['2026-02-30', '2026-W05', '2026-001', '2026-01', '2026-12-01T10:00'])(
+    'rejects the dueDate %s',
+    async (dueDate) => {
+      await expect(parse({ dueDate })).rejects.toMatchObject(rejectedFor);
+    },
+  );
+
+  it.each(['2028-02-29', '2026-12-01T10:00:00Z', '2026-12-01T10:00:00-05:00'])(
+    'accepts the dueDate %s',
+    async (dueDate) => {
+      await expect(parse({ dueDate })).resolves.toHaveProperty('dueDate', dueDate);
+    },
+  );
+
   it('accepts valid values', async () => {
     await expect(
       parse({ title: 'Call', status: 'DONE', dueDate: '2026-12-01T10:00:00Z', assigneeId: 2 }),

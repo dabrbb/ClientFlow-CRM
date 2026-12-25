@@ -8,14 +8,18 @@ import {
   IsPositive,
   IsString,
   Length,
+  Max,
   ValidateIf,
 } from 'class-validator';
+import { INT4_MAX } from 'src/common/validation/int4';
+import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
 import { IsExpectedCloseDate } from './expected-close-date.decorator';
 
 export class CreateDealDto {
   @ApiProperty({ minLength: 2, maxLength: 100, example: 'Website redesign' })
   @IsString()
   @Length(2, 100)
+  @NoNullCharacter()
   title!: string;
 
   @ApiPropertyOptional({
@@ -56,5 +60,6 @@ export class CreateDealDto {
   })
   @IsInt()
   @IsPositive()
+  @Max(INT4_MAX)
   clientId!: number;
 }

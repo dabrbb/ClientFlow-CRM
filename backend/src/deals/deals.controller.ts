@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import type { JwtPayload } from 'src/auth/interfaces/jwt-payload.interface';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
@@ -11,6 +11,7 @@ import { dealCreated, dealUpdated } from 'src/activity/activity-mappers';
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiAuth, ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
 import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
+import { ParseIdPipe } from 'src/common/validation/parse-id.pipe';
 
 @ApiTags('Deals')
 @ApiAuth()
@@ -58,7 +59,7 @@ export class DealsController {
   @ApiOkResponse({ type: DealResponseDto })
   @ApiErrors(400, 404)
   async findOne(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<DealResponseDto> {
     return this.dealsService.getDealForActor(id, user);
@@ -78,7 +79,7 @@ export class DealsController {
   @ApiError(404, 'The deal does not exist or the caller may not see it')
   @ApiError(409, 'Forbidden stage change: a WON or LOST deal cannot move to another stage')
   async update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateDealDto,
     @CurrentUser() user: JwtPayload,
   ) {

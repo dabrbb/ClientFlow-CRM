@@ -18,6 +18,7 @@ import { RefreshTokenGuard } from 'src/auth/guards/refresh-token.guard';
 import { ClientsController } from 'src/clients/clients.controller';
 import { ROLES_KEY } from 'src/common/decorators/roles.decorator';
 import { RolesGuard } from 'src/common/guards/roles.guard';
+import { ParseIdPipe } from 'src/common/validation/parse-id.pipe';
 import { ErrorResponseDto } from 'src/common/swagger/error-response.dto';
 import { DashboardController } from 'src/dashboard/dashboard.controller';
 import { DealsController } from 'src/deals/deals.controller';
@@ -126,8 +127,9 @@ const inputDtosOf = (
   );
 };
 
-// True when a path parameter goes through ParseIntPipe, which answers 400 for a non-numeric id.
-const hasParsedPathId = (controller: Controller, name: string): boolean =>
+// True when a path parameter goes through this pipe. ParseIdPipe answers 400 for an id that is not a
+// number or does not fit the column.
+const hasPathPipe = (controller: Controller, name: string, pipe: unknown): boolean =>
   Object.entries(
     (Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, name) ?? {}) as Record<
       string,
@@ -136,8 +138,11 @@ const hasParsedPathId = (controller: Controller, name: string): boolean =>
   ).some(
     ([key, arg]) =>
       Number(key.split(':')[0]) === Number(RouteParamtypes.PARAM) &&
-      (arg.pipes ?? []).includes(ParseIntPipe),
+      (arg.pipes ?? []).includes(pipe),
   );
+
+const hasParsedPathId = (controller: Controller, name: string): boolean =>
+  hasPathPipe(controller, name, ParseIdPipe);
 
 describe('documented routes', () => {
   it('knows every controller in the project', () => {
@@ -157,8 +162,14 @@ describe('documented routes', () => {
 
   it('finds the routes it is supposed to check', () => {
     expect(ALL_ROUTES).toHaveLength(35);
-    // Without this the ParseIntPipe rule below could pass by finding nothing to check.
+    // Without this the ParseIdPipe rule below could pass by finding nothing to check.
     expect(ALL_ROUTES.filter((r) => hasParsedPathId(r.controller, r.name))).toHaveLength(17);
+  });
+
+  it('never uses the plain ParseIntPipe, which lets an id through that the database rejects', () => {
+    const plain = ALL_ROUTES.filter((r) => hasPathPipe(r.controller, r.name, ParseIntPipe));
+
+    expect(plain.map((r) => r.label)).toEqual([]);
   });
 
   describe.each(CONTROLLERS)('$name', (controller) => {
@@ -214,7 +225,7 @@ describe('documented routes', () => {
       }
     });
 
-    it('documents 400 when a path id goes through ParseIntPipe', () => {
+    it('documents 400 when a path id goes through ParseIdPipe', () => {
       if (hasParsedPathId(controller, name)) {
         expect(Object.keys(responsesOf(controller, handler))).toContain('400');
       }
@@ -276,6 +287,18 @@ describe('documented routes', () => {
             required: !optional.has(property),
           });
         }
+      });
+
+      // PostgreSQL refuses an integer above int4 and a text with NUL, and that would be a 500.
+      it('limits every integer and refuses NUL in every text except a password', () => {
+        const metadata = getMetadataStorage().getTargetValidationMetadatas(dto, '', false, false);
+        const having = (rule: string) =>
+          metadata.filter((m) => m.name === rule).map((m) => m.propertyName);
+
+        expect(having('max')).toEqual(expect.arrayContaining(having('isInt')));
+        expect(having('noNullCharacter')).toEqual(
+          expect.arrayContaining(having('isString').filter((name) => name !== 'password')),
+        );
       });
     });
   });

@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import type { JwtPayload } from 'src/auth/interfaces/jwt-payload.interface';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
@@ -24,6 +14,7 @@ import { taskCreated, taskStatusChanged, taskUpdated } from 'src/activity/activi
 import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiAuth, ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
 import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
+import { ParseIdPipe } from 'src/common/validation/parse-id.pipe';
 
 @ApiTags('Tasks')
 @ApiAuth()
@@ -74,7 +65,7 @@ export class TasksController {
   })
   @ApiOkResponse({ type: TaskResponseDto })
   @ApiErrors(400, 404)
-  async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
+  async findOne(@Param('id', ParseIdPipe) id: number, @CurrentUser() user: JwtPayload) {
     return this.tasksService.getTaskById(id, user);
   }
 
@@ -91,7 +82,7 @@ export class TasksController {
   @ApiError(403, 'A manager handed a task without a deal to someone else')
   @ApiError(404, 'The task or the new assignee does not exist, or the caller may not see the task')
   async update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateTaskDto,
     @CurrentUser() user: JwtPayload,
   ) {
@@ -108,7 +99,7 @@ export class TasksController {
   @ApiOkResponse({ type: TaskResponseDto })
   @ApiErrors(400, 404)
   async updateStatus(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @Body() dto: UpdateTaskStatusDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<TaskResponseDto> {

@@ -1,0 +1,160 @@
+import { Type, ValidationPipe } from '@nestjs/common';
+import { GetActivityQueryDto } from 'src/activity/dto/get-activity-query.dto';
+import { LoginDto } from 'src/auth/dto/login.dto';
+import { RegisterDto } from 'src/auth/dto/register.dto';
+import { AddManagerDto } from 'src/clients/dto/add-manager.dto';
+import { CreateClientDto } from 'src/clients/dto/create-client.dto';
+import { GetClientsQueryDto } from 'src/clients/dto/get-clients-query.dto';
+import { GetPoolQueryDto } from 'src/clients/dto/get-pool-query.dto';
+import { UpdateClientDto } from 'src/clients/dto/update-client.dto';
+import { CreateDealDto } from 'src/deals/dto/create-deal.dto';
+import { UpdateDealDto } from 'src/deals/dto/update-deal.dto';
+import { NoteContentDto } from 'src/notes/dto/note-content.dto';
+import { CreateTaskDto } from 'src/tasks/dto/create-task.dto';
+import { UpdateTaskDto } from 'src/tasks/dto/update-task.dto';
+
+// Values the database cannot take (an integer above int4, the NUL character) must be a 400 from the
+// DTO, on every field. documented-routes.spec.ts fails when a new field is left without the rule.
+
+// Same options as the global pipe in main.ts.
+const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
+
+type Fields = Record<string, unknown>;
+
+const parse = async (metatype: Type, body: Fields): Promise<unknown> =>
+  pipe.transform(body, { type: 'body', metatype });
+
+const messagesFor = async (metatype: Type, body: Fields): Promise<unknown> => {
+  try {
+    await parse(metatype, body);
+  } catch (error) {
+    return (error as { response: { message: unknown } }).response.message;
+  }
+  return 'accepted';
+};
+
+const TASK = { title: 'Call', assigneeId: 2 };
+const DEAL = { title: 'Deal', clientId: 5 };
+const USER = { name: 'Anna', email: 'anna@example.com', password: 'secret123' };
+
+describe('ids and pages', () => {
+  // Query values arrive as text, body values as numbers.
+  const query: [string, Type, string][] = [
+    ['GetClientsQueryDto', GetClientsQueryDto, 'page'],
+    ['GetPoolQueryDto', GetPoolQueryDto, 'page'],
+    ['GetActivityQueryDto', GetActivityQueryDto, 'page'],
+    ['GetClientsQueryDto', GetClientsQueryDto, 'managerId'],
+    ['GetActivityQueryDto', GetActivityQueryDto, 'entityId'],
+    ['GetActivityQueryDto', GetActivityQueryDto, 'userId'],
+  ];
+  const body: [string, Type, string, Fields][] = [
+    ['AddManagerDto', AddManagerDto, 'userId', {}],
+    ['CreateDealDto', CreateDealDto, 'clientId', DEAL],
+    ['CreateTaskDto', CreateTaskDto, 'assigneeId', TASK],
+    ['CreateTaskDto', CreateTaskDto, 'dealId', TASK],
+    ['UpdateTaskDto', UpdateTaskDto, 'assigneeId', {}],
+  ];
+
+  describe.each(query)('%s (query)', (_name, dto, field) => {
+    it.each([
+      ['1', 1],
+      ['2147483647', 2147483647],
+    ])(`${field} accepts %s`, async (value, parsed) => {
+      await expect(parse(dto, { [field]: value })).resolves.toHaveProperty(field, parsed);
+    });
+
+    it.each(['2147483648', '3000000000', '1000000000000000000', '1e300', 'Infinity'])(
+      `${field} rejects %s as too large`,
+      async (value) => {
+        expect(await messagesFor(dto, { [field]: value })).toContain(
+          `${field} must not be greater than 2147483647`,
+        );
+      },
+    );
+
+    it.each(['0', '-1', '1.5', 'abc', ''])(`${field} still rejects "%s"`, async (value) => {
+      expect(await messagesFor(dto, { [field]: value })).not.toBe('accepted');
+    });
+  });
+
+  describe.each(body)('%s (body)', (_name, dto, field, rest) => {
+    it.each([1, 2147483647])(`${field} accepts %s`, async (value) => {
+      await expect(parse(dto, { ...rest, [field]: value })).resolves.toHaveProperty(field, value);
+    });
+
+    it.each([2147483648, 3000000000, 1e300])(`${field} rejects %s as too large`, async (value) => {
+      expect(await messagesFor(dto, { ...rest, [field]: value })).toEqual([
+        `${field} must not be greater than 2147483647`,
+      ]);
+    });
+
+    it.each([0, -1, 1.5, '5', null])(`${field} still rejects %j`, async (value) => {
+      expect(await messagesFor(dto, { ...rest, [field]: value })).not.toBe('accepted');
+    });
+  });
+});
+
+describe('the NUL character', () => {
+  const fields: [string, Type, string, Fields][] = [
+    ['RegisterDto', RegisterDto, 'name', USER],
+    ['CreateClientDto', CreateClientDto, 'name', {}],
+    ['CreateClientDto', CreateClientDto, 'phone', { name: 'Acme' }],
+    ['UpdateClientDto', UpdateClientDto, 'name', {}],
+    ['UpdateClientDto', UpdateClientDto, 'phone', {}],
+    ['GetClientsQueryDto', GetClientsQueryDto, 'search', {}],
+    ['CreateDealDto', CreateDealDto, 'title', DEAL],
+    ['UpdateDealDto', UpdateDealDto, 'title', {}],
+    ['CreateTaskDto', CreateTaskDto, 'title', TASK],
+    ['CreateTaskDto', CreateTaskDto, 'description', TASK],
+    ['UpdateTaskDto', UpdateTaskDto, 'title', {}],
+    ['UpdateTaskDto', UpdateTaskDto, 'description', {}],
+    ['NoteContentDto', NoteContentDto, 'content', {}],
+  ];
+
+  describe.each(fields)('%s', (_name, dto, field, rest) => {
+    it.each(['\0abcdef', 'abc\0def', 'abcdef\0', '\0\0\0\0\0\0'])(
+      `${field} rejects %j`,
+      async (value) => {
+        expect(await messagesFor(dto, { ...rest, [field]: value })).toEqual([
+          `${field} must not contain the NUL character`,
+        ]);
+      },
+    );
+
+    // The escaped text \u0000 is six ordinary characters, not the NUL character.
+    it.each(['Привет, мир', 'smile 😀 ok', 'line one\nline two\ttab', 'a \\u0000 b'])(
+      `${field} keeps %j unchanged`,
+      async (value) => {
+        await expect(parse(dto, { ...rest, [field]: value })).resolves.toHaveProperty(field, value);
+      },
+    );
+
+    it(`${field} does not mention NUL for a value that is not a string`, async () => {
+      const messages = await messagesFor(dto, { ...rest, [field]: 5 });
+
+      expect(messages).toContain(`${field} must be a string`);
+      expect(JSON.stringify(messages)).not.toContain('NUL');
+    });
+  });
+
+  it('is refused in an email by the email rule itself', async () => {
+    const email = 'a\0b@example.com';
+
+    for (const [dto, rest] of [
+      [RegisterDto, USER],
+      [LoginDto, USER],
+      [CreateClientDto, { name: 'Acme' }],
+      [UpdateClientDto, {}],
+    ] as [Type, Fields][]) {
+      expect(await messagesFor(dto, { ...rest, name: undefined, email })).toContain(
+        'email must be an email',
+      );
+    }
+  });
+
+  it('is left alone in a password, which is only ever stored as a hash', async () => {
+    const password = 'secret\x00123';
+
+    await expect(parse(RegisterDto, { ...USER, password })).resolves.toMatchObject({ password });
+  });
+});

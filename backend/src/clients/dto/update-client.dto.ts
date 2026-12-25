@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
 
 export class UpdateClientDto {
   // ValidateIf instead of IsOptional: the name column is required, so null must be a 400.
@@ -12,6 +13,7 @@ export class UpdateClientDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
+  @NoNullCharacter()
   name?: string;
 
   @ApiPropertyOptional({
@@ -34,5 +36,6 @@ export class UpdateClientDto {
   @IsOptional()
   @IsString()
   @Length(5, 30)
+  @NoNullCharacter()
   phone?: string;
 }

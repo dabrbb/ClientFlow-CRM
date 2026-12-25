@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -47,6 +46,7 @@ import {
 } from '@nestjs/swagger';
 import { ApiAuth, ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
 import { NonEmptyBodyPipe } from 'src/common/validation/non-empty-body.pipe';
+import { ParseIdPipe } from 'src/common/validation/parse-id.pipe';
 
 @ApiTags('Clients')
 @ApiAuth()
@@ -113,7 +113,7 @@ export class ClientsController {
   @ApiOkResponse({ type: ClientResponseDto })
   @ApiErrors(400, 404)
   async findOne(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<ClientResponseDto> {
     return new ClientResponseDto(await this.clientsService.getClientForActor(id, user));
@@ -145,7 +145,7 @@ export class ClientsController {
   @ApiOkResponse({ type: ClientResponseDto })
   @ApiErrors(400, 404)
   async update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateClientDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<ClientResponseDto> {
@@ -169,7 +169,7 @@ export class ClientsController {
   @ApiError(400)
   @ApiError(403)
   @ApiError(404, 'The client does not exist or is already archived')
-  async archive(@Param('id', ParseIntPipe) id: number): Promise<void> {
+  async archive(@Param('id', ParseIdPipe) id: number): Promise<void> {
     await this.clientsService.archiveClient(id);
   }
 
@@ -187,7 +187,7 @@ export class ClientsController {
   @ApiError(404, 'The client does not exist')
   @ApiError(409, 'The client is not archived')
   async restore(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<ClientResponseDto> {
     return new ClientResponseDto(await this.clientsService.restoreClient(id, user));
@@ -206,7 +206,7 @@ export class ClientsController {
   @ApiError(404, 'The client does not exist or is archived')
   @ApiError(409, 'The client is already assigned to a manager')
   async claim(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<ClientResponseDto> {
     return new ClientResponseDto(await this.clientsService.claimClient(id, user));
@@ -221,7 +221,7 @@ export class ClientsController {
   @ApiOkResponse({ type: [ClientManagerResponseDto] })
   @ApiErrors(400, 404)
   async findManagers(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<ClientManagerResponseDto[]> {
     return this.clientsService.getManagers(id, user);
@@ -240,7 +240,7 @@ export class ClientsController {
   @ApiError(404, 'The client is not visible to the caller, or the user does not exist')
   @ApiError(409, 'The user is already assigned to the client')
   async addManager(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @Body() dto: AddManagerDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<ClientManagerResponseDto> {
@@ -264,8 +264,8 @@ export class ClientsController {
     'The manager still has TODO or IN_PROGRESS tasks on this client: hand them over with PATCH /tasks/{id} or close them first',
   )
   async removeManager(
-    @Param('id', ParseIntPipe) id: number,
-    @Param('userId', ParseIntPipe) userId: number,
+    @Param('id', ParseIdPipe) id: number,
+    @Param('userId', ParseIdPipe) userId: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<void> {
     await this.clientsService.removeManager(id, userId, user);

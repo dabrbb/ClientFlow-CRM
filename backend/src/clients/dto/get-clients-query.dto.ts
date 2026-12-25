@@ -13,13 +13,16 @@ import {
   Min,
 } from 'class-validator';
 import { DATE_OR_INSTANT } from 'src/common/validation/date-or-instant';
+import { INT4_MAX } from 'src/common/validation/int4';
+import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
 
 export class GetClientsQueryDto {
-  @ApiPropertyOptional({ type: Number, minimum: 1, default: 1 })
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: INT4_MAX, default: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(INT4_MAX)
   page: number = 1;
 
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100, default: 10 })
@@ -33,6 +36,7 @@ export class GetClientsQueryDto {
   @ApiPropertyOptional({ description: 'Text to look for in the client fields' })
   @IsOptional()
   @IsString()
+  @NoNullCharacter()
   search?: string;
 
   @ApiPropertyOptional({ enum: ClientStatus, enumName: 'ClientStatus' })
@@ -45,6 +49,7 @@ export class GetClientsQueryDto {
   @ApiPropertyOptional({
     type: Number,
     minimum: 1,
+    maximum: INT4_MAX,
     description:
       'Only clients this user is assigned to. It only narrows what the caller may see: a ' +
       'manager asking for a colleague gets the clients they share, an unknown id gives an empty list.',
@@ -53,6 +58,7 @@ export class GetClientsQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(INT4_MAX)
   managerId?: number;
 
   @ApiPropertyOptional({

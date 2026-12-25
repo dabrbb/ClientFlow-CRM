@@ -281,6 +281,35 @@ describe('TasksService', () => {
     });
   });
 
+  // Exact moments, so a run under another TZ fails if the server time zone ever leaks in.
+  describe('dueDate is the same moment in every server time zone', () => {
+    const cases = [
+      ['2026-11-02', '2026-11-02T00:00:00.000Z'],
+      ['2026-11-02T10:00:00Z', '2026-11-02T10:00:00.000Z'],
+      ['2026-11-02T01:00:00+03:00', '2026-11-01T22:00:00.000Z'],
+      ['2026-11-02T23:00:00-05:00', '2026-11-03T04:00:00.000Z'],
+    ];
+
+    it.each(cases)('createTask stores %s as %s', async (dueDate, moment) => {
+      tasksRepository.create.mockResolvedValue({} as Task);
+
+      await service.createTask(createDto({ dueDate }), manager);
+
+      expect(tasksRepository.create.mock.calls[0][0].dueDate).toEqual(new Date(moment));
+    });
+
+    it.each(cases)('updateTask stores %s as %s', async (dueDate, moment) => {
+      givenTask(makeTask());
+
+      await service.updateTask(5, { dueDate }, manager);
+
+      expect(tasksRepository.update.mock.calls[0]).toStrictEqual([
+        5,
+        { dueDate: new Date(moment) },
+      ]);
+    });
+  });
+
   describe('updateTask', () => {
     it('sends only the given fields to the repository', async () => {
       givenTask(makeTask(), makeTask({ title: 'New title' }));

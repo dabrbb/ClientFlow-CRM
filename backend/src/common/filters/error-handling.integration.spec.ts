@@ -209,6 +209,48 @@ describe('Error handling through the real AppModule', () => {
     });
   });
 
+  // Each of these used to reach the database, fail there and come back as a 500.
+  describe('values the database cannot take', () => {
+    const BIG = 2147483648;
+
+    it.each<[string, 'get' | 'post' | 'delete', string, object | undefined]>([
+      ['a path id', 'get', `/clients/${BIG}`, undefined],
+      ['a claimed id', 'post', `/clients/${BIG}/claim`, undefined],
+      ['the second path id', 'delete', `/clients/5/managers/${BIG}`, undefined],
+      ['managerId', 'get', `/clients?managerId=${BIG}`, undefined],
+      ['a page', 'get', '/clients?page=1000000000000000000', undefined],
+      ['clientId of a deal', 'post', '/deals', { title: 'Deal', clientId: BIG }],
+      ['dealId of a task', 'post', '/tasks', { title: 'Task', assigneeId: 1, dealId: BIG }],
+      ['a null dealId', 'post', '/tasks', { title: 'Task', assigneeId: 1, dealId: null }],
+      ['a null status', 'post', '/tasks', { title: 'Task', assigneeId: 1, status: null }],
+      ['NUL in the search', 'get', '/clients?search=a%00b', undefined],
+      ['NUL in a note', 'post', '/deals/5/notes', { content: 'a\0b' }],
+      [
+        'an impossible due date',
+        'post',
+        '/tasks',
+        { title: 'T1', assigneeId: 1, dueDate: '2026-02-30' },
+      ],
+    ])('%s is a 400 and nothing is looked up', async (_n, method, url, body) => {
+      const res = await as(adminToken, http()[method](url).send(body)).expect(400);
+
+      expectShape(res.body, 400, url);
+      expect(prisma.client.findFirst).not.toHaveBeenCalled();
+      expect(prisma.deal.findFirst).not.toHaveBeenCalled();
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(loggerError).not.toHaveBeenCalled();
+    });
+
+    it.each([0, -1, 2147483647])('the unused id %s is still a 404', async (id) => {
+      prisma.client.findFirst.mockResolvedValue(null);
+
+      const res = await as(adminToken, http().get(`/clients/${id}`)).expect(404);
+
+      expectShape(res.body, 404, `/clients/${id}`);
+      expect(prisma.client.findFirst.mock.calls[0][0].where).toMatchObject({ id });
+    });
+  });
+
   describe('PATCH bodies', () => {
     const routes: [string, string][] = [
       ['clients', '/clients/5'],

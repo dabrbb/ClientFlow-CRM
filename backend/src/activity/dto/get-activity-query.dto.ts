@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsISO8601, IsOptional, Matches, Max, Min } from 'class-validator';
 import { DATE_OR_INSTANT } from 'src/common/validation/date-or-instant';
+import { INT4_MAX } from 'src/common/validation/int4';
 import { ACTIVITY_ACTIONS, ACTIVITY_ENTITIES } from '../activity-actions';
 import type { ActivityAction, ActivityEntity } from '../activity-actions';
 
@@ -13,11 +14,12 @@ const DATE_DOC =
   '+03:00 (encode the plus sign as %2B in a URL).';
 
 export class GetActivityQueryDto {
-  @ApiPropertyOptional({ type: Number, minimum: 1, default: 1 })
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: INT4_MAX, default: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(INT4_MAX)
   page: number = 1;
 
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100, default: 20 })
@@ -33,11 +35,17 @@ export class GetActivityQueryDto {
   @IsIn(ACTIVITY_ENTITIES)
   entity?: ActivityEntity;
 
-  @ApiPropertyOptional({ type: Number, minimum: 1, description: 'Id of the changed record' })
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    maximum: INT4_MAX,
+    description: 'Id of the changed record',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(INT4_MAX)
   entityId?: number;
 
   @ApiPropertyOptional({ enum: ACTIVITY_ACTIONS })
@@ -48,12 +56,14 @@ export class GetActivityQueryDto {
   @ApiPropertyOptional({
     type: Number,
     minimum: 1,
+    maximum: INT4_MAX,
     description: 'Id of the user who made the change',
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(INT4_MAX)
   userId?: number;
 
   // Inclusive: createdAt >= createdAfter.

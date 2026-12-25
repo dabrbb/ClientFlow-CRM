@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   UseGuards,
@@ -27,6 +26,7 @@ import { NoteResponseDto } from './dto/note-response.dto';
 import { NotesService } from './notes.service';
 import { LogActivity } from 'src/activity/log-activity.decorator';
 import { noteCreated, noteDeleted, noteUpdated } from 'src/activity/activity-mappers';
+import { ParseIdPipe } from 'src/common/validation/parse-id.pipe';
 
 // Notes are created and listed through their deal, and changed by their own id.
 @ApiTags('Notes')
@@ -46,7 +46,7 @@ export class NotesController {
   @ApiCreatedResponse({ type: NoteResponseDto })
   @ApiErrors(400, 404)
   async create(
-    @Param('dealId', ParseIntPipe) dealId: number,
+    @Param('dealId', ParseIdPipe) dealId: number,
     @Body() dto: NoteContentDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<NoteResponseDto> {
@@ -62,7 +62,7 @@ export class NotesController {
   @ApiOkResponse({ type: [NoteResponseDto] })
   @ApiErrors(400, 404)
   async findByDeal(
-    @Param('dealId', ParseIntPipe) dealId: number,
+    @Param('dealId', ParseIdPipe) dealId: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<NoteResponseDto[]> {
     return this.notesService.getNotesByDeal(dealId, user);
@@ -81,7 +81,7 @@ export class NotesController {
   @ApiError(403, 'The caller is neither the author nor an admin')
   @ApiError(404, 'The note does not exist, or the caller may not see its deal')
   async update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @Body() dto: NoteContentDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<NoteResponseDto> {
@@ -102,7 +102,7 @@ export class NotesController {
   @ApiError(403, 'The caller is neither the author nor an admin')
   @ApiError(404, 'The note does not exist, or the caller may not see its deal')
   async remove(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ): Promise<void> {
     await this.notesService.deleteNote(id, user);
