@@ -51,12 +51,12 @@ describe('parseSeedConfig: development and test', () => {
     });
   });
 
-  it('trims the email and the name but keeps the email case as given', () => {
+  it('trims the email and the name, and puts the email in lower case', () => {
     const config = parseSeedConfig(
       devEnv({ SEED_ADMIN_EMAIL: '  Boss@Example.com ', SEED_ADMIN_NAME: '  Anna Petrova ' }),
     );
 
-    expect(config.admin.email).toBe('Boss@Example.com');
+    expect(config.admin.email).toBe('boss@example.com');
     expect(config.admin.name).toBe('Anna Petrova');
   });
 

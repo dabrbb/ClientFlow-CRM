@@ -142,6 +142,54 @@ Read from `backend/.env` (copy `.env.example`) and validated at startup: the app
 
 There is no API to make someone an admin: create the first one with the [seed](#seed). (A manual alternative is to register, promote the user in the database with `UPDATE "User" SET role = 'ADMIN' WHERE email = '...'` and log in again, because the role is stored in the token.)
 
+### User emails and letter case
+
+One mailbox is one account: `Anna@Example.com` and `anna@example.com` are the same user. `POST /auth/register`, `POST /auth/login` and the seed put the address in lower case before anything else, so it is stored, returned and compared in lower case and people can sign in with any case. Spaces around an address are not removed: the API answers 400 (the seed does trim `SEED_ADMIN_EMAIL`). The e-mail of a **client** is a plain contact field and is kept as typed.
+
+The database holds the same rule. The migration `20261225214500_lowercase_user_email` puts the existing addresses in lower case and adds `CHECK (email = lower(email))`; the unique index stays. An `UPDATE` or `INSERT` by hand with capital letters is refused, and a `WHERE email = '...'` must be in lower case. Deploy the migration together with this version of the API: an older version answers 500 when someone registers with capital letters.
+
+**Before you upgrade: look for duplicates.** Run this query on the database you are about to upgrade, before `docker compose up --build` (or `prisma migrate deploy`). It only reads. No rows means that no duplicates block the migration; otherwise resolve them first (steps 2 and 3 below).
+
+```sql
+SELECT id, email, name, role, "createdAt"
+FROM "User"
+WHERE lower(email) IN (SELECT lower(email) FROM "User" GROUP BY lower(email) HAVING count(*) > 1)
+ORDER BY lower(email), id;
+```
+
+With Docker Compose, this opens `psql` in the running database container (leave it with `\q`):
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+> **Warning: a failed migration means downtime.** `docker compose up --build` applies the migration by itself. By the time it fails, the old API container has already been stopped, and the new one does not start until `migrate` succeeds. The data is safe, but the API stays down until the conflict is resolved.
+
+**Rare non-ASCII addresses.** Ordinary addresses (ASCII: Latin letters without accents, digits, the usual signs) are not affected. For a few Unicode capitals, such as the Turkish `İ` or a Greek `Σ` at the end of a word, PostgreSQL (used by the migration) and JavaScript (used by the API) produce different lower-case forms. An existing account with such a capital in its address may be unable to sign in after the migration until the address is corrected by hand.
+
+**If the migration stops because of duplicates.** When two accounts differ only by letter case, the migration fails with `... belong to several users that differ only by letter case` and changes nothing. Accounts are never merged or deleted automatically: each has its own password, clients, tasks and history, so a person has to decide.
+
+1. List the accounts with the query above.
+
+2. Find out from their owner which account keeps the address, and give every other one a different real address, in lower case. The account, its password and its data stay; its owner signs in with the new address:
+
+   ```sql
+   UPDATE "User" SET email = 'other.address@example.com' WHERE id = 42;
+   ```
+
+3. Run the query again: it must return nothing.
+4. Prisma remembers the failed attempt and refuses to go on (`P3009`). Mark it as rolled back, which is true because nothing was changed, and deploy again:
+
+   ```bash
+   # without Docker, from backend/
+   npx prisma migrate resolve --rolled-back 20261225214500_lowercase_user_email
+   npx prisma migrate deploy
+
+   # with Docker Compose, from the repository root (the API does not start until the migration succeeds)
+   docker compose run --rm migrate node_modules/.bin/prisma migrate resolve --rolled-back 20261225214500_lowercase_user_email
+   docker compose up --build
+   ```
+
 ## Seed
 
 The seed is a command that fills an **already migrated** database. It does two things, both safe to repeat:
@@ -157,7 +205,7 @@ The seed reads its variables from the process environment. They are **not** part
 
 | Variable | Required | Meaning |
 |---|---|---|
-| `SEED_ADMIN_EMAIL` | yes | A valid e-mail address |
+| `SEED_ADMIN_EMAIL` | yes | A valid e-mail address, stored in lower case |
 | `SEED_ADMIN_PASSWORD` | yes | 8 characters or more, not blank, at most 72 bytes (the bcrypt limit). It is required even when the admin already exists, but is then ignored |
 | `SEED_ADMIN_NAME` | no | 2-50 characters, default `Administrator` |
 | `SEED_DEMO` | no | `true` or `false` (default `false`). Any other value is an error, so a typo such as `TRUE` cannot silently skip a check |

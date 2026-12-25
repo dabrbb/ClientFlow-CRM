@@ -1,4 +1,5 @@
 import { isEmail } from 'class-validator';
+import { normalizeEmail } from 'src/common/validation/normalize-email';
 
 // Everything the seed decides from the environment lives here, as pure functions, so every
 // rule (above all the production guard) is covered by unit tests and runs before any
@@ -73,7 +74,8 @@ export function parseSeedConfig(env: SeedEnv): SeedConfig {
 
   const problems: string[] = [];
 
-  const email = (env.SEED_ADMIN_EMAIL ?? '').trim();
+  // The same form the API stores and looks up, so an existing admin is found in any letter case.
+  const email = normalizeEmail((env.SEED_ADMIN_EMAIL ?? '').trim());
   if (email === '') {
     problems.push('SEED_ADMIN_EMAIL is required');
   } else if (!isEmail(email)) {
