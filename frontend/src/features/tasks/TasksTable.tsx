@@ -33,7 +33,10 @@ export interface TaskActions {
   /** The task being changed; null when idle. */
   savingId: number | null;
   onStatus: (task: Task, status: TaskStatus) => void;
+  onOpen: (task: Task) => void;
 }
+
+export const openButtonId = (id: number) => `open-task-${id}`;
 
 function DueDate({ task, now }: { task: Task; now: Date }) {
   if (task.dueDate === null) return <EmptyValue />;
@@ -94,7 +97,14 @@ export function TasksTable({
           return (
             <TableRow key={task.id}>
               <TableCell className={cn(COLUMNS.title, 'whitespace-normal')}>
-                <span className="font-medium [overflow-wrap:anywhere]">{task.title}</span>
+                <button
+                  type="button"
+                  id={openButtonId(task.id)}
+                  className="rounded-sm text-left font-medium [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  onClick={() => actions.onOpen(task)}
+                >
+                  {task.title}
+                </button>
                 {task.description && (
                   <span className="mt-0.5 line-clamp-2 text-xs [overflow-wrap:anywhere] text-muted-foreground">
                     {task.description}

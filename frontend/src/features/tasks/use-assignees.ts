@@ -1,4 +1,5 @@
 import { clientsApi } from '@/lib/api/endpoints/clients';
+import { dealsApi } from '@/lib/api/endpoints/deals';
 import { usersApi } from '@/lib/api/endpoints/users';
 import type { ApiError } from '@/lib/api/errors';
 import { useAuth } from '@/lib/auth/use-auth';
@@ -13,14 +14,19 @@ export interface Assignees {
 }
 
 // Who a task may be given to, by the API's own rules: with a deal, the managers of the deal's
-// client; without one, a manager only themselves and an admin anyone.
-export function useAssignees(clientId: number | null): Assignees {
+// client; without one (null), a manager only themselves and an admin anyone. A task names only its
+// deal, so its client is looked up first.
+export function useAssignees(of: { clientId: number } | { dealId: number } | null): Assignees {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
-  const key = clientId !== null ? `client:${clientId}` : isAdmin ? 'everyone' : 'self';
+  const key = of ? JSON.stringify(of) : isAdmin ? 'everyone' : 'self';
 
   const resource = useApiResource<Person[]>(async (signal) => {
-    if (clientId !== null) return clientsApi.managers(clientId, signal);
+    if (of) {
+      const clientId =
+        'clientId' in of ? of.clientId : (await dealsApi.get(of.dealId, signal)).client.id;
+      return clientsApi.managers(clientId, signal);
+    }
     if (isAdmin) return usersApi.colleagues(signal);
     return user ? [{ id: user.id, name: user.name }] : [];
   }, key);

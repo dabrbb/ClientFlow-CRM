@@ -1,6 +1,7 @@
 import { isRealDate } from '@/features/deals/deal-form';
+import { isOpenTask } from '@/features/tasks/task-rules';
 import type { ApiError } from '@/lib/api/errors';
-import type { CreateTaskBody } from '@/lib/api/endpoints/tasks';
+import type { CreateTaskBody, Task, TaskStatus, UpdateTaskBody } from '@/lib/api/endpoints/tasks';
 
 // The task forms without React: what is wrong with the typed text, who can be the assignee, and
 // what is sent. The limits mirror the API (CreateTaskDto, UpdateTaskDto), which stays the judge.
@@ -80,6 +81,53 @@ export function toCreateBody(
   if (dueDate) body.dueDate = dueDate;
   if (dealId !== null) body.dealId = dealId;
   return body;
+}
+
+// ----- editing -----
+
+export const textFromTask = (task: Task): TaskText => ({
+  title: task.title,
+  description: task.description ?? '',
+  dueDate: task.dueDate?.slice(0, 10) ?? '',
+});
+
+// Only what the user changed; `{}` means there is nothing to save. A field typed back to what it was,
+// or changed by spaces alone, is not a change. The day is compared with the day of the stored due
+// date, so a task due at an exact time keeps it until the day is changed.
+export function toUpdateBody(
+  task: Task,
+  form: { text: TaskText; status: TaskStatus; assigneeId: number },
+): UpdateTaskBody {
+  const before = textFromTask(task);
+  const body: UpdateTaskBody = {};
+  const changed = (field: TaskTextField) => form.text[field].trim() !== before[field].trim();
+  if (changed('title')) body.title = form.text.title.trim();
+  if (changed('description')) body.description = form.text.description.trim() || null;
+  if (changed('dueDate')) body.dueDate = form.text.dueDate.trim() || null;
+  if (form.status !== task.status) body.status = form.status;
+  if (form.assigneeId !== task.assignee.id) body.assigneeId = form.assigneeId;
+  return body;
+}
+
+// Only changed fields are checked, so an old value never blocks saving another field. `former`: the
+// assignee no longer works with the client, and the API will not reopen the task for them.
+export function validateEdit(
+  task: Task,
+  body: UpdateTaskBody,
+  text: TaskText,
+  former: boolean,
+): TaskFormErrors {
+  const all = validateText(text);
+  const errors: TaskFormErrors = {};
+  for (const field of ['title', 'description', 'dueDate'] as const) {
+    if (field in body && all[field]) errors[field] = all[field];
+  }
+  const reopened =
+    body.status !== undefined && isOpenTask({ status: body.status }) && !isOpenTask(task);
+  if (former && reopened && body.assigneeId === undefined) {
+    errors.assigneeId = 'To reopen the task, choose someone who works with this client.';
+  }
+  return errors;
 }
 
 // ----- answers of the API -----

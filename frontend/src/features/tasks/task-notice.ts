@@ -104,3 +104,56 @@ export function statusNotice(
       };
   }
 }
+
+// After "Save changes" in the task's dialog.
+export function savedNotice(
+  task: Task,
+  params: TasksPageParams,
+  selfId: number | null,
+): TaskNotice {
+  const note = hiddenNote({ ...task, assigneeId: task.assignee.id }, params, selfId);
+  return { tone: 'success', message: `${shortName(task.title)} was saved.${note}` };
+}
+
+// A save that did not go through: the dialog stays open with what was typed.
+export function editNotice(result: Exclude<TaskUpdateResult, { kind: 'saved' }>): TaskNotice {
+  switch (result.kind) {
+    case 'not_saved':
+      return {
+        tone: 'warning',
+        message: 'The changes were not saved. Your input is kept: try again.',
+      };
+    case 'unsure':
+      return {
+        tone: 'warning',
+        message:
+          'Could not confirm that the changes were saved. Your input is kept: check the connection and try again. Saving the same values twice is safe.',
+      };
+    case 'refused':
+      switch (result.error.kind) {
+        case 'not_found':
+          return {
+            tone: 'error',
+            message: 'The task or the new assignee is no longer available, so nothing was saved.',
+          };
+        case 'forbidden':
+          return {
+            tone: 'error',
+            message: 'A task without a deal can only be yours. Nothing was saved.',
+          };
+        case 'validation':
+          return {
+            tone: 'error',
+            message: 'The server did not accept the data. Check the fields and try again.',
+          };
+        case 'conflict':
+          return { tone: 'error', message: REASSIGN_FIRST };
+        default:
+          return { tone: 'error', message: result.error.message };
+      }
+  }
+}
+
+// The API's 409: a closed task cannot be reopened for someone who left the client.
+export const REASSIGN_FIRST =
+  'The assignee no longer works with this client. To reopen the task, choose another assignee and save.';

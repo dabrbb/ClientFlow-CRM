@@ -3,7 +3,8 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { ActionNotice } from '@/features/clients/ActionNotice';
 import { CreateTaskDialog } from '@/features/tasks/CreateTaskDialog';
-import { statusNotice, type TaskNotice } from '@/features/tasks/task-notice';
+import { EditTaskDialog, type TaskEditing } from '@/features/tasks/EditTaskDialog';
+import { REASSIGN_FIRST, statusNotice, type TaskNotice } from '@/features/tasks/task-notice';
 import { updateTask } from '@/features/tasks/task-update';
 import { TasksContent } from '@/features/tasks/TasksContent';
 import {
@@ -14,6 +15,7 @@ import {
   type TaskScope,
   type TasksPageParams,
 } from '@/features/tasks/tasks-query';
+import { openButtonId } from '@/features/tasks/TasksTable';
 import { TasksToolbar } from '@/features/tasks/TasksToolbar';
 import { tasksApi, type Task, type TaskStatus } from '@/lib/api/endpoints/tasks';
 import { useAuth } from '@/lib/auth/use-auth';
@@ -55,6 +57,16 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
     resource.reload();
   };
 
+  // The dialog keeps its last task while it closes, so "open" is apart from "what".
+  const [editing, setEditing] = useState<TaskEditing | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const saved = useRef(false);
+  const openEditor = (next: Omit<TaskEditing, 'key'>) => {
+    saved.current = false;
+    setEditing((previous) => ({ ...next, key: (previous?.key ?? 0) + 1 }));
+    setEditorOpen(true);
+  };
+
   const statusChange = useApiAction(({ id, status }: { id: number; status: TaskStatus }) =>
     updateTask(tasksApi, id, { status }),
   );
@@ -67,7 +79,13 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
     const outcome = await statusChange.run({ id: task.id, status });
     // `null`: another change is already running. updateTask itself never fails.
     if (!outcome?.ok) return;
-    onSettled(statusNotice(outcome.data, task, status, latestParams.current, user?.id ?? null));
+    const result = outcome.data;
+    if (result.kind === 'refused' && result.error.kind === 'conflict') {
+      // The task can be handed over and reopened in one save: go straight there.
+      openEditor({ task, status, notice: REASSIGN_FIRST });
+      return;
+    }
+    onSettled(statusNotice(result, task, status, latestParams.current, user?.id ?? null));
   };
 
   // Each change is a history entry: Back undoes it.
@@ -112,6 +130,7 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
         actions={{
           savingId: statusChange.arg?.id ?? null,
           onStatus: (task, status) => void onStatus(task, status),
+          onOpen: (task) => openEditor({ task }),
         }}
         dealLink={(deal, children) => (
           <Link
@@ -122,6 +141,20 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
             {children}
           </Link>
         )}
+      />
+      <EditTaskDialog
+        editing={editing}
+        open={editorOpen}
+        params={params}
+        onClose={() => setEditorOpen(false)}
+        onSettled={(next) => {
+          saved.current = true;
+          onSettled(next);
+        }}
+        focusAfterClose={() =>
+          (saved.current ? focusNotice() : null) ??
+          (editing && document.getElementById(openButtonId(editing.task.id)))
+        }
       />
     </>
   );

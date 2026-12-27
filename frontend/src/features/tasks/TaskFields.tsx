@@ -24,6 +24,10 @@ export const TASK_FIELD_IDS: Record<TaskField, string> = {
   assigneeId: 'task-assignee',
 };
 
+// The inputs are disabled while a request runs; wait for the re-enabled ones.
+export const focusTaskField = (field: TaskField) =>
+  requestAnimationFrame(() => document.getElementById(TASK_FIELD_IDS[field])?.focus());
+
 function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? (
     <p id={`${id}-error`} className="text-sm text-destructive">

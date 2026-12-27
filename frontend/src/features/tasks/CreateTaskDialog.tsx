@@ -23,7 +23,7 @@ import {
 } from '@/features/tasks/task-form';
 import { createTaskResult, type TaskNotice } from '@/features/tasks/task-notice';
 import { TaskDealPicker } from '@/features/tasks/TaskDealPicker';
-import { AssigneeField, TASK_FIELD_IDS, TaskTextFields } from '@/features/tasks/TaskFields';
+import { AssigneeField, focusTaskField, TaskTextFields } from '@/features/tasks/TaskFields';
 import type { TasksPageParams } from '@/features/tasks/tasks-query';
 import { useAssignees } from '@/features/tasks/use-assignees';
 import type { ActionOutcome } from '@/lib/action-runner';
@@ -32,10 +32,6 @@ import { tasksApi, type CreatedTask, type CreateTaskBody } from '@/lib/api/endpo
 import { useAuth } from '@/lib/auth/use-auth';
 import { useApiAction } from '@/lib/use-api-action';
 import { useApiResource } from '@/lib/use-api-resource';
-
-// The inputs are disabled while a request runs; wait for the re-enabled ones.
-export const focusTaskField = (field: TaskField) =>
-  requestAnimationFrame(() => document.getElementById(TASK_FIELD_IDS[field])?.focus());
 
 // The "New task" button and its dialog. The request lives here, outside the form, so the dialog can
 // refuse to close while it is in flight. A refused request keeps the form open; a created task, and
@@ -127,7 +123,7 @@ function CreateTaskForm({
   const [notice, setNotice] = useState<{ message: string; key: number } | null>(null);
 
   const deals = useApiResource((signal) => dealsApi.list(signal));
-  const assignees = useAssignees(deal?.client.id ?? null);
+  const assignees = useAssignees(deal && { clientId: deal.client.id });
   const assigneeId = chooseAssignee(assignees.options, picked, selfId);
   // Not a mistake of the user: the client is in the pool and nobody can do its tasks.
   const nobody = assignees.options?.length === 0;
