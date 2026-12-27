@@ -16,6 +16,7 @@ const html = (resource: Partial<Props['resource']>, params: Partial<TasksPagePar
       onPage={vi.fn()}
       onClear={vi.fn()}
       onAllStatuses={vi.fn()}
+      actions={{ savingId: null, onStatus: vi.fn(), onOpen: vi.fn() }}
       dealLink={(deal, children) => <a href={`/deals/${deal.id}`}>{children}</a>}
     />,
   );
