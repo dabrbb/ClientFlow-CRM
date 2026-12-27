@@ -3,7 +3,7 @@
 The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
 managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
-between stages), the notes of a deal (F13) and a client's deals on the client's page (F14). Tasks, Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
+between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14) and the read-only Tasks list (F15). Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
 
 ## Stack
 
@@ -40,19 +40,20 @@ server for the same project (it prints the PID of the running one).
 
 ## Pages and layout
 
-| URL                                                           | Page                              |
-| ------------------------------------------------------------- | --------------------------------- |
-| `/login`                                                      | sign-in page (public)             |
-| `/`                                                           | redirects to `/dashboard`         |
-| `/dashboard`                                                  | the Dashboard (see below)         |
-| `/clients`                                                    | the Clients list (see below)      |
-| `/clients/pool`                                               | the client pool (see below)       |
-| `/clients/archived`                                           | archived clients (admin only)     |
-| `/clients/:clientId`                                          | client details (see below)        |
-| `/deals`                                                      | the Deals list (see below)        |
-| `/deals/:dealId`                                              | the deal card (see below)         |
-| `/tasks`, `/activity`, `/users`                               | placeholders inside the app shell |
-| anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page             |
+| URL                                                           | Page                                |
+| ------------------------------------------------------------- | ----------------------------------- |
+| `/login`                                                      | sign-in page (public)               |
+| `/`                                                           | redirects to `/dashboard`           |
+| `/dashboard`                                                  | the Dashboard (see below)           |
+| `/clients`                                                    | the Clients list (see below)        |
+| `/clients/pool`                                               | the client pool (see below)         |
+| `/clients/archived`                                           | archived clients (admin only)       |
+| `/clients/:clientId`                                          | client details (see below)          |
+| `/deals`                                                      | the Deals list (see below)          |
+| `/deals/:dealId`                                              | the deal card (see below)           |
+| `/tasks`                                                      | tasks: mine or all, open ones first |
+| `/activity`, `/users`                                         | placeholders inside the app shell   |
+| anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page               |
 
 - **Sidebar** (shadcn `sidebar`): the six sections with Lucide icons and the active one
   highlighted, and the signed-in user (name, role, a menu with Sign out) at the bottom. Managers do not see
@@ -318,7 +319,7 @@ page of the same search.
   refused while the request runs). The API lets any assigned manager or an admin remove anyone, the
   last manager and oneself included (the client then returns to the pool). A 409 is shown as the API
   words it: the user still holds open tasks on this client's deals; handing them over is not part of
-  the interface yet (the Tasks page is a placeholder). A 404 closes the dialog, refreshes the list
+  the interface yet (the Tasks page is read-only). A 404 closes the dialog, refreshes the list
   and says the user is no longer assigned.
 - **Access lost.** When a **manager** removes themselves and the API confirms (204), the whole page is
   replaced by a card "You are no longer a manager of this client" (`ClientAccessLost`) with a link back to the list, and nothing
@@ -562,6 +563,20 @@ notice after a move to Won or Lost, because the button is gone by then.
 - **Roles.** The role comes from `/users/me`. Activity and Users are hidden from managers and show
   "Access denied" when opened by URL. This is only a convenience: the API enforces it (403).
 
+### Tasks
+
+`/tasks` lists tasks, read-only for now. **My tasks** (the default) asks `GET /tasks?mine=true`; **All tasks** asks
+`GET /tasks`: for a manager the tasks on the deals of their clients and their own, for an admin all of them.
+
+- **The page opens on what is left to do:** open tasks (To do and In progress), the soonest due first, tasks with no
+  due date last. The status filter also offers All statuses and each single status.
+- **A row** shows the title, the start of the description, the status, the due date, the deal (a link) and, among all
+  tasks, the assignee. The client is not shown: the API returns only the deal with a task.
+- **Overdue** follows one rule for this page and the Dashboard (`features/tasks/task-rules.ts`): a task due on a day is
+  late once that UTC day is over, a task due at an exact time right after it.
+- **The page state is in the URL** (`scope`, `search`, `status`, `sort`, `order`, `page`, `limit`; defaults are left
+  out). The API has no paging, search or sort for tasks, so all of it except the scope is applied in the browser.
+
 ### Security: known limits (read before going to production)
 
 - **The refresh token in `localStorage` can be stolen by any script that runs on the page (XSS).**
@@ -590,9 +605,10 @@ src/
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
   features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
+  features/tasks/                the Tasks list: tasks-query (URL state, filter, sort, page), task-rules (open, overdue; used by the Dashboard too), TasksToolbar, TasksTable, TaskStatusBadge, TasksContent
   features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard, NoteForm and DeleteNoteConfirm (stateless), DeleteNoteDialog, note-form (text rules), note-notice (the words after a write)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
-  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Login) and placeholders for the other sections
+  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Tasks, Login) and placeholders for the other sections
   hooks/use-mobile.ts            breakpoint hook used by the sidebar
   lib/api/                       axios client, ApiError, one file per group of endpoints (endpoints/)
   lib/auth/                      tokens, refresh, session store, safe redirect

@@ -1,5 +1,114 @@
-import { PagePlaceholder } from '@/components/layout/PagePlaceholder';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { Button } from '@/components/ui/button';
+import { TasksContent } from '@/features/tasks/TasksContent';
+import {
+  cleared,
+  filterTasks,
+  sortToggle,
+  withChange,
+  type TaskScope,
+  type TasksPageParams,
+} from '@/features/tasks/tasks-query';
+import { TasksToolbar } from '@/features/tasks/TasksToolbar';
+import { tasksApi } from '@/lib/api/endpoints/tasks';
+import { useAuth } from '@/lib/auth/use-auth';
+import { formatCount } from '@/lib/format';
+import { useApiResource } from '@/lib/use-api-resource';
+
+// A route API instead of importing the route: the route file imports this page.
+const route = getRouteApi('/app/tasks');
+
+const SCOPES: readonly { scope: TaskScope; label: string }[] = [
+  { scope: 'mine', label: 'My tasks' },
+  { scope: 'all', label: 'All tasks' },
+];
+
+function scopeText(scope: TaskScope, isAdmin: boolean): string {
+  if (scope === 'mine') return 'Tasks assigned to you';
+  return isAdmin ? 'All tasks' : 'Tasks on the deals of your clients, and your own';
+}
+
+// The list of one scope. Keyed by the scope, so switching never shows the other list's rows. The
+// search, filter, sort and page are applied in the browser and never ask the API again.
+function ScopedTasks({ params }: { params: TasksPageParams }) {
+  const { user } = useAuth();
+  const navigate = route.useNavigate();
+  const resource = useApiResource((signal) =>
+    tasksApi.list({ mine: params.scope === 'mine' }, signal),
+  );
+  const tasks = resource.data;
+  const matching = tasks === null ? 0 : filterTasks(tasks, params).length;
+
+  // Each change is a history entry: Back undoes it.
+  const change = (next: Partial<Omit<TasksPageParams, 'page'>>) =>
+    void navigate({ search: (prev) => withChange(prev, next) });
+  const onClear = () => void navigate({ search: (prev) => cleared(prev) });
+
+  return (
+    <>
+      <TasksToolbar params={params} onChange={change} onClear={onClear} />
+      {tasks !== null && (
+        <p className="text-sm text-muted-foreground">
+          <span className="font-medium text-foreground tabular-nums">{formatCount(matching)}</span>
+          {matching !== tasks.length && ` of ${formatCount(tasks.length)}`}{' '}
+          {tasks.length === 1 ? 'task' : 'tasks'}
+        </p>
+      )}
+      <TasksContent
+        resource={resource}
+        params={params}
+        selfId={user?.id ?? null}
+        onSort={(column) => change(sortToggle(params, column))}
+        onPage={(page) => void navigate({ search: (prev) => ({ ...prev, page }) })}
+        onClear={onClear}
+        onAllStatuses={() => change({ status: 'ALL' })}
+        dealLink={(deal, children) => (
+          <Link
+            to="/deals/$dealId"
+            params={{ dealId: String(deal.id) }}
+            className="rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {children}
+          </Link>
+        )}
+      />
+    </>
+  );
+}
 
 export function TasksPage() {
-  return <PagePlaceholder to="/tasks" />;
+  const { user } = useAuth();
+  const params = route.useSearch();
+  const navigate = route.useNavigate();
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">Tasks</h2>
+          <p className="text-sm text-muted-foreground">
+            {scopeText(params.scope, user?.role === 'ADMIN')}
+          </p>
+        </div>
+        <div role="group" aria-label="Whose tasks" className="flex gap-1 rounded-lg bg-muted p-1">
+          {SCOPES.map(({ scope, label }) => (
+            <Button
+              key={scope}
+              size="sm"
+              variant={params.scope === scope ? 'outline' : 'ghost'}
+              aria-pressed={params.scope === scope}
+              onClick={() => {
+                if (scope !== params.scope) {
+                  void navigate({ search: (prev) => withChange(prev, { scope }) });
+                }
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <ScopedTasks key={params.scope} params={params} />
+    </div>
+  );
 }

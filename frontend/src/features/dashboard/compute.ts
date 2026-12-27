@@ -1,7 +1,7 @@
 import { dealStageValues } from '@/api/schema';
 import type { components } from '@/api/types';
 import type { Deal, Task } from '@/lib/api/endpoints/dashboard';
-import { isDateOnly } from '@/lib/format';
+import { isOpenTask } from '@/features/tasks/task-rules';
 
 type DealStage = components['schemas']['DealStage'];
 
@@ -41,22 +41,6 @@ export function openDealsValue(stats: readonly StageStat[]): number {
 export function stageShares(stats: readonly StageStat[]): number[] {
   const total = stats.reduce((sum, stat) => sum + stat.count, 0);
   return total === 0 ? stats.map(() => 0) : stats.map((stat) => (stat.count / total) * 100);
-}
-
-const OPEN_TASK_STATUSES: ReadonlySet<Task['status']> = new Set(['TODO', 'IN_PROGRESS']);
-
-export function isOpenTask(task: Task): boolean {
-  return OPEN_TASK_STATUSES.has(task.status);
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// A task due on a day (no time) is late only once that UTC day is over, so it is never both
-// "due today" and overdue. A task due at an exact time is late right after it.
-export function isOverdue(task: Task, now: Date): boolean {
-  if (!isOpenTask(task) || task.dueDate === null) return false;
-  const due = new Date(task.dueDate);
-  return isDateOnly(due) ? now.getTime() >= due.getTime() + DAY_MS : now > due;
 }
 
 export interface UpcomingTasks {
