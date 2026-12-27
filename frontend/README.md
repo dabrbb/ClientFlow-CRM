@@ -3,7 +3,7 @@
 The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
 managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
-between stages) and the notes of a deal (F13). Tasks, Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
+between stages), the notes of a deal (F13) and a client's deals on the client's page (F14). Tasks, Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
 
 ## Stack
 
@@ -301,6 +301,11 @@ page of the same search.
   what you typed stays in the form, a warning says the save could not be confirmed, and you can press
   Save again by hand (saving the same values twice is safe, so there is no automatic retry either). Leaving with unsaved changes (a link, Back, closing the tab) asks first
   (`useBlocker` and `beforeunload`).
+- **Deals** (loaded only after the client itself loaded). The client's deals, newest first: title (a link to the deal),
+  stage, amount and close date. Above 10, "View all N deals" opens `/deals` filtered to this client. The API has no
+  filter by client, so the section reads the whole `GET /deals` and keeps this client's deals in the browser. "Back to
+  deals" on a deal opened from here shows this client's deals. **New deal** opens the same dialog as on `/deals`
+  with the client fixed ("Creating a deal").
 - **Managers** (`GET /clients/:id/managers`, loaded only after the client itself loaded). Name,
   role and the date assigned; no emails (the API does not return them). An empty list reads
   "Unassigned — in the pool" for an admin and "No managers are assigned to this client." for a manager.
@@ -470,6 +475,9 @@ The request (`dealsApi.create`) sends the trimmed title, the stage and the clien
 | network, timeout, 5xx | **Unknown outcome.** The dialog closes, the list is loaded once and a warning says the deal may already exist and a second submit can create a duplicate. No automatic retry (the API does not check for duplicates, so the request is not repeatable).                                            |
 
 While a request runs the fields are disabled, a second submit does nothing and the dialog cannot be closed, so there is exactly one POST.
+
+**From a client's page** the same dialog (`CreateDealDialog` with `client`) names the client instead of offering a choice and
+does not load the clients. The rules and the answers are the same, except that a 404 does not suggest another client.
 
 ### Editing a deal
 

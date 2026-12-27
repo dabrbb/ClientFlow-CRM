@@ -55,6 +55,14 @@ describe('DealForm', () => {
     expect(out).toContain('>Create deal</button>');
   });
 
+  it('shows a fixed client as text, with nothing to choose or search', () => {
+    const out = html({ picker: null, fixedClient: 'Acme <b>' });
+    expect(out).toContain('Acme &lt;b&gt;');
+    expect(out).not.toContain('type="radio"');
+    expect(out).not.toContain('Search clients by name');
+    expect(html({ picker: null, errors: { clientId: 'Bad client' } })).toContain('Bad client');
+  });
+
   it('the title is required and the optional fields are not', () => {
     const out = html();
     expect(out.match(/aria-required="true"/g)).toHaveLength(1);
