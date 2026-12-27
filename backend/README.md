@@ -132,11 +132,13 @@ Read from `backend/.env` (copy `.env.example`) and validated at startup: the app
 | `DATABASE_URL` | yes | PostgreSQL URL, starting with `postgresql://` or `postgres://` |
 | `PORT` | no | 1-65535, default `3000` |
 | `NODE_ENV` | no | `development`, `production` or `test`; `production` turns the Swagger docs off |
-| `JWT_ACCESS_SECRET` | yes | at least 16 characters |
-| `JWT_REFRESH_SECRET` | yes | at least 16 characters |
+| `JWT_ACCESS_SECRET` | yes | at least 16 characters; not a placeholder (see below) |
+| `JWT_REFRESH_SECRET` | yes | at least 16 characters; not a placeholder and different from `JWT_ACCESS_SECRET` (see below) |
 | `JWT_ACCESS_EXPIRES` | yes | lifetime of the access token: a number plus a unit (`ms`, `s`, `m`, `h`, `d`, `w`, `y`), for example `15m` |
 | `JWT_REFRESH_EXPIRES` | yes | lifetime of the refresh token, same format, for example `7d` |
 | `CORS_ORIGIN` | no | browser origins allowed to call the API: one exact origin or a comma-separated list, for example `http://localhost:5173`. Scheme, host and optional port only: no path, no trailing slash, no `*`. Unset or empty means CORS is off (browsers of other origins are not allowed). An invalid value stops the app at startup |
+
+**JWT secrets.** The app refuses to start, whatever `NODE_ENV` is, when a secret begins with `change-me` (in any letter case, also after leading spaces) or when the two secrets are the same. The placeholders in `.env.example` are public, so anyone could sign tokens with them, and with one shared secret a refresh token would be accepted as an access token. The error names the variable and never shows its value. Changing the secrets signs everyone out.
 
 ### The first admin
 
