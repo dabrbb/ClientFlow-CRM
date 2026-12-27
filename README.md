@@ -1,17 +1,26 @@
 # ClientFlow CRM
 
-A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log. The API is documented with Swagger/OpenAPI and reports every error in one format.
+A CRM for a small team: a REST API and a web app for clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log. The API is documented with Swagger/OpenAPI and reports every error in one format.
 
-> **Status.** All 15 stages of the plan are done: the backend is complete, documented, covered by tests and runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data. The web app is part of it too, and GitHub Actions checks every pull request. End-to-end tests against a real database are postponed to a separate task; see the [roadmap](#roadmap).
+> **Status.** The backend and the web app are complete as planned, documented and covered by tests. The whole project runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data, and GitHub Actions checks every pull request. It is **not ready for a public server yet**: security hardening and end-to-end tests are still ahead, see the [roadmap](#roadmap).
 
 ## Tech stack
 
+**Backend**
 - **NestJS 11** with **TypeScript**
 - **PostgreSQL** with **Prisma ORM** (schema and migrations)
 - **JWT** access and refresh tokens with **Passport**, passwords hashed with **bcryptjs**
 - **class-validator** / **class-transformer** for request validation
 - **Swagger / OpenAPI** (`@nestjs/swagger`) for the API documentation
-- **Jest** and **supertest** for tests, **ESLint** and **Prettier**
+- **Jest** and **supertest** for tests
+
+**Frontend**
+- **React 19**, **TypeScript** and **Vite 8**, **Tailwind CSS 4** with **shadcn/ui**
+- **TanStack Router** (typed routes, the state of every list lives in the URL), **axios**, types generated from the OpenAPI document
+- **Vitest** for tests
+
+**Both**
+- **ESLint** and **Prettier**, **GitHub Actions** (types, lint, tests, build and a dependency audit on every pull request)
 - **Docker** and **Docker Compose**: PostgreSQL, one-shot migrations, the API and the web app with one command
 
 ## What works today
@@ -61,7 +70,7 @@ A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT
 **Quality**
 - Environment variables validated at startup: the app refuses to boot with a missing secret or a malformed duration
 - Global `ValidationPipe` with whitelisting: unknown fields are rejected with 400
-- **1743 tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database), checked under several time zones
+- **More than 2300 backend tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database) and **more than 1400 frontend tests**; date handling is checked under several time zones
 
 ## Error format
 
@@ -245,9 +254,9 @@ docker compose run --rm --no-deps -e NODE_ENV=development -e SEED_ADMIN_EMAIL -e
 Remove-Item Env:SEED_ADMIN_PASSWORD
 ```
 
-`-e NAME` without a value takes the value from your shell, so the password never appears in the command line. `-e NODE_ENV=development` is needed because the seed refuses to run when `NODE_ENV` is `production`, which is the default of the Compose setup; the rules for production are in the [seed reference](backend/README.md#seed). The database container must be running (`docker compose up -d` first). Log in with `POST /auth/login` as that admin.
+`-e NAME` without a value takes the value from your shell, so the password never appears in the command line. `-e NODE_ENV=development` is needed because the seed refuses to run when `NODE_ENV` is `production`, which is the default of the Compose setup; the rules for production are in the [seed reference](backend/README.md#seed). The database container must be running (`docker compose up -d` first). Sign in as that admin at http://localhost:8080, or with `POST /auth/login`.
 
-**4. (Optional) Add demo data.** Register a few managers first (`POST /auth/register`, for example through [Swagger](#swagger)), then rerun the same command with `-e SEED_DEMO=true`. The demo creates 8 sample clients with deals, tasks and notes. The order of steps, what is created for 0 to 3 managers, how reruns behave and how to remove the demo data are described in the [seed reference](backend/README.md#seed).
+**4. (Optional) Add demo data.** Register a few managers first (the web app has no sign-up screen: use `POST /auth/register`, for example through [Swagger](#swagger)), then rerun the same command with `-e SEED_DEMO=true`. The demo creates 8 sample clients with deals, tasks and notes. The order of steps, what is created for 0 to 3 managers, how reruns behave and how to remove the demo data are described in the [seed reference](backend/README.md#seed).
 
 ### Swagger
 
@@ -325,9 +334,34 @@ npm run test:cov              # with coverage report
 
 The environment variables, all commands and the project notes are in [backend/README.md](backend/README.md).
 
-### Frontend (work in progress)
+### Frontend
 
-A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. So far it has an app shell (sidebar, topbar, routing), sign-in with token refresh and role-based menus, a Dashboard with real data, a Clients list (search, status filter, sorting and pagination kept in the URL) whose rows open a client's page, and the client pool at `/clients/pool` (the free clients, with contact details hidden on purpose, paged with `page` and `limit`) where a manager or an admin can take a client with the Claim button and an admin can create a new client (New client). A client's page (`/clients/:clientId`) shows and edits the name, email and phone, and lists its managers: any assigned manager or an admin can add a colleague or remove a manager. It also shows the client's deals, where **New deal** creates one for that client. An admin can also archive a client from its page (with a confirmation) and, in the admin-only Archived tab (`/clients/archived`), restore it; archiving only hides the client, its managers, deals, tasks and notes are kept and come back with a restore. A manager sees none of the archive controls. The Deals page (`/deals`) lists the deals the user may see: search by title, filters by stage and client, sorting and paging, all kept in the URL. Its **New deal** button creates a deal on one of the user's clients (title, client, an open stage, optional value and expected close date); a deal's card (`/deals/:dealId`) shows it and has **Edit** for the title, value and close date (also on a closed deal) and a separate **Change stage** action (Won and Lost ask for a confirmation and are final, as in the API: a deal cannot leave them). A write that fails in an unknown way (network, timeout, 5xx) is never repeated automatically: the deal (after a creation, the list) is read again once and the screen says what it found. Under the deal's card are its tasks, which can be created and changed right there, and its notes: anyone who sees the deal can add one, and the author or an admin can edit or delete it. The Tasks page (`/tasks`) lists the user's own tasks or all they may see, open ones first, with overdue ones marked. A task can be created there, moved to another status from its row, edited and handed over to another manager; the forms offer only the people the API would accept. For an admin there are two read-only pages: Activity (`/activity`), the audit log with filters by person, action, record and day, and Users (`/users`). A deal cannot be deleted (the API has no such route). With Docker Compose it is at http://localhost:8080. For development `npm run dev` serves it on http://localhost:5173, and then the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md).
+The web app in `frontend/` covers the daily work with the API (there is no sign-up screen). The API is the real guard: the app only hides what a user may not do.
+
+| Page | What it does |
+|---|---|
+| Sign in | JWT sign-in with silent token refresh; menus depend on the role |
+| Dashboard `/dashboard` | Numbers, deals by stage, my next tasks, recent clients, the pool; an admin also sees recent activity. The numbers and lists link to their pages |
+| Clients `/clients` | Search, status filter, sorting, pages. A client's page edits the contacts and the status, manages its managers and shows its deals |
+| Pool `/clients/pool` | Free clients without contact details; **Claim** takes one, an admin creates new ones |
+| Archive `/clients/archived` | Admin only: restore an archived client. Archiving hides a client with its deals, tasks and notes and deletes nothing |
+| Deals `/deals` | Search, filters by stage and client, sorting, pages. A deal's page edits it, changes its stage (Won and Lost are final and ask first) and holds its tasks and notes |
+| Tasks `/tasks` | My tasks or all I may see, overdue ones marked; create, edit, change the status, hand over. Forms offer only the people the API would accept |
+| Activity `/activity` | Admin only: the audit log with filters by person, action, record and day |
+| Users `/users` | Admin only, read-only: everyone who can sign in |
+
+A write whose outcome is unknown (network error, timeout, 5xx) is not repeated automatically; for a change that cannot be repeated safely the app reads the data again once and says what it found.
+
+With Docker Compose the app is at http://localhost:8080. For development, run the API with `CORS_ORIGIN=http://localhost:5173` in `backend/.env`, then:
+
+```bash
+cd frontend
+npm install
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+npm run dev                   # http://localhost:5173
+```
+
+Details, scripts and known limits are in [frontend/README.md](frontend/README.md).
 
 ## Roadmap
 
@@ -354,13 +388,14 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] Access model: client pool, several managers per client, a manager sees only their own clients, deals and tasks, an admin sees everything
 - [x] `managerId` filter on `GET /clients`: only clients a given manager works on (it narrows what the caller can already see)
 
-**Postponed (separate tasks)**
-- [ ] End-to-end tests against a real database
-- [ ] CI
-
-**After the plan**
-- [ ] Public demo deployment
+**After the plan, done**
+- [x] CI: GitHub Actions on every pull request
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
+
+**Next**
+- [ ] Security: HTTP security headers, limits on sign-in attempts, control over who can register, the refresh token in an HttpOnly cookie
+- [ ] End-to-end tests against a real database
+- [ ] Public demo deployment (after the security work)
 
 ## Author
 
