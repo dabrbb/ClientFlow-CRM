@@ -175,6 +175,11 @@ describe('how the controls change the state', () => {
   });
 });
 
+it('OPEN is a valid stage filter in the URL', () => {
+  expect(validateDealsSearch({ stage: 'OPEN' }).stage).toBe('OPEN');
+  expect(validateDealsSearch({ stage: 'open' }).stage).toBeUndefined();
+});
+
 describe('filterDeals', () => {
   const deals = [
     deal({ id: 1, title: 'Website redesign', stage: 'NEW', client: acme }),
