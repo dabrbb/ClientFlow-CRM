@@ -1,0 +1,21 @@
+# The build context is frontend/. Nothing below may reach the image.
+
+# Local environment files
+.env
+.env.*
+
+# Rebuilt inside the image
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Not needed to build
+*.md
+.git
+.gitignore
+.dockerignore
+Dockerfile
+.vscode
+.idea
+*.log

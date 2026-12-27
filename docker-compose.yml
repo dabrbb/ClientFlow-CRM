@@ -1,9 +1,9 @@
-# ClientFlow CRM: PostgreSQL + one-shot migrations + the API.
+# ClientFlow CRM: PostgreSQL + one-shot migrations + the API + the web app.
 #
 #   cp .env.example .env     # then replace every placeholder
 #   docker compose up --build
 #
-# Start order: db (healthy) -> migrate (exits 0) -> api (healthy).
+# Start order: db (healthy) -> migrate (exits 0) -> api (healthy) -> web.
 # Variables come from the .env file next to this file; nothing secret is baked into an image.
 
 name: clientflow
@@ -82,6 +82,27 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+
+  # The web app: static files, and /api passed on to the api service. The browser sees one address,
+  # so CORS_ORIGIN is not needed for it.
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: clientflow-web
+    restart: unless-stopped
+    ports:
+      - '${WEB_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # Only the web server itself: the API has its own check.
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
 volumes:
   pgdata:

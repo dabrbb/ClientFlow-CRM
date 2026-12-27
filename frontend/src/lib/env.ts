@@ -6,6 +6,10 @@ export function readApiUrl(raw: string | undefined): string {
     throw new Error('VITE_API_URL is not set. Copy frontend/.env.example to frontend/.env.');
   }
 
+  // A path such as /api: the API is behind the same address as the page (the Docker setup).
+  const path = raw.trim();
+  if (/^\/[\w-]/.test(path)) return path.replace(/\/+$/, '');
+
   let url: URL;
   try {
     url = new URL(raw.trim());
