@@ -3,7 +3,7 @@
 The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
 managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
-between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14), the Tasks list (F15), working with tasks (F16) and the tasks of a deal (F17). Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
+between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14), the Tasks list (F15), working with tasks (F16), the tasks of a deal (F17), and the admin pages Activity (F18) and Users (F19).
 
 ## Stack
 
@@ -40,20 +40,20 @@ server for the same project (it prints the PID of the running one).
 
 ## Pages and layout
 
-| URL                                                           | Page                                |
-| ------------------------------------------------------------- | ----------------------------------- |
-| `/login`                                                      | sign-in page (public)               |
-| `/`                                                           | redirects to `/dashboard`           |
-| `/dashboard`                                                  | the Dashboard (see below)           |
-| `/clients`                                                    | the Clients list (see below)        |
-| `/clients/pool`                                               | the client pool (see below)         |
-| `/clients/archived`                                           | archived clients (admin only)       |
-| `/clients/:clientId`                                          | client details (see below)          |
-| `/deals`                                                      | the Deals list (see below)          |
-| `/deals/:dealId`                                              | the deal card (see below)           |
-| `/tasks`                                                      | tasks: mine or all, open ones first |
-| `/activity`, `/users`                                         | placeholders inside the app shell   |
-| anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page               |
+| URL                                                           | Page                                         |
+| ------------------------------------------------------------- | -------------------------------------------- |
+| `/login`                                                      | sign-in page (public)                        |
+| `/`                                                           | redirects to `/dashboard`                    |
+| `/dashboard`                                                  | the Dashboard (see below)                    |
+| `/clients`                                                    | the Clients list (see below)                 |
+| `/clients/pool`                                               | the client pool (see below)                  |
+| `/clients/archived`                                           | archived clients (admin only)                |
+| `/clients/:clientId`                                          | client details (see below)                   |
+| `/deals`                                                      | the Deals list (see below)                   |
+| `/deals/:dealId`                                              | the deal card (see below)                    |
+| `/tasks`                                                      | tasks: mine or all, open ones first          |
+| `/activity`, `/users`                                         | the audit log and the user list (admin only) |
+| anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page                        |
 
 - **Sidebar** (shadcn `sidebar`): the six sections with Lucide icons and the active one
   highlighted, and the signed-in user (name, role, a menu with Sign out) at the bottom. Managers do not see
@@ -549,7 +549,7 @@ notice after a move to Won or Lost, because the button is gone by then.
 - An unknown outcome that is followed by a read showing the target stage is reported as success even if another user made the same change.
 - Leaving the page (browser Back) while a request is running loses its answer, like every other write in the app.
 - A created deal cannot be deleted, a deal's client cannot be changed, and the stage history is not shown (the API's activity
-  log records `CHANGE_STAGE` and `UPDATE`, and the Activity page is still a placeholder).
+  log records each change of stage, and an admin can read it on the Activity page).
 
 ## Authentication
 
@@ -611,6 +611,23 @@ The API is the guard; the forms offer only what it would accept.
 
 Known limits: a task cannot be deleted (the API has no such route); of two people editing one task the last save wins.
 
+### Activity (admin)
+
+`/activity` shows the audit log (`GET /activity`), newest first: when, who and what. It is read-only, like the log itself.
+
+- **Filters**, all applied by the API and kept in the URL: `user`, `action`, `entity`, `from` and `to` (both days included,
+  UTC), `page` and `limit` (20, 50 or 100). A value the API would refuse is dropped instead of being sent.
+- **Names.** The log holds only ids. The people a record is about are named from `GET /users/colleagues`; without it the
+  page still works and shows "user #5". Clients and deals are links; tasks and notes have no page of their own.
+- An update lists the names of the changed fields. The log keeps no old or new values, only the new stage, status or
+  assignee. A link to an archived client or its deal ends in "not found", because the API hides them from everyone.
+
+### Users (admin)
+
+`/users` lists everyone who can sign in (`GET /users`): name, email, role and the day they registered, with a link to
+what each person did. Search (name and email), role filter, sort and paging work in the browser, because the API returns
+the whole list. The page is read-only: the API cannot create, change or disable a user.
+
 ### Security: known limits (read before going to production)
 
 - **The refresh token in `localStorage` can be stolen by any script that runs on the page (XSS).**
@@ -639,10 +656,12 @@ src/
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
   features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
+  features/activity/             the audit log: activity-query (URL state, API query), describe-activity (records in words; used by the Dashboard too), ActivityToolbar, ActivityContent
+  features/users/                the user list: users-query, UsersToolbar, UsersTable, UsersContent
   features/tasks/                the Tasks list: tasks-query (URL state, filter, sort, page), task-rules (open, overdue; used by the Dashboard too), TasksToolbar, TasksTable, TasksContent, TaskStatusMenu; writes: CreateTaskDialog, EditTaskDialog, TaskFields, TaskDealPicker, task-form (rules, bodies), task-update (one PATCH, one read), task-notice, use-assignees, use-task-writes (shared by the Tasks page and the deal page); DealTasksSection, DealTasksCard, deal-tasks
   features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard, NoteForm and DeleteNoteConfirm (stateless), DeleteNoteDialog, note-form (text rules), note-notice (the words after a write)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
-  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Tasks, Login) and placeholders for the other sections
+  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Tasks, Activity, Users, Login)
   hooks/use-mobile.ts            breakpoint hook used by the sidebar
   lib/api/                       axios client, ApiError, one file per group of endpoints (endpoints/)
   lib/auth/                      tokens, refresh, session store, safe redirect
