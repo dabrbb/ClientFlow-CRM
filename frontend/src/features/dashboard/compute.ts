@@ -1,6 +1,7 @@
 import { dealStageValues } from '@/api/schema';
 import type { components } from '@/api/types';
 import type { Deal, Task } from '@/lib/api/endpoints/dashboard';
+import { OPEN_STAGES } from '@/features/deals/deals-query';
 import { deadline, isOpenTask } from '@/features/tasks/task-rules';
 
 type DealStage = components['schemas']['DealStage'];
@@ -11,8 +12,6 @@ export interface StageStat {
   /** Sum of the deals' values; deals without a value add nothing. */
   value: number;
 }
-
-const OPEN_STAGES: readonly DealStage[] = ['NEW', 'QUALIFICATION', 'NEGOTIATION'];
 
 // One entry per stage, in pipeline order, also for stages with no deals. A stage the API might
 // add later is ignored here instead of breaking the page.

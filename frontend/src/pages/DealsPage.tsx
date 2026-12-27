@@ -17,8 +17,9 @@ import {
   withSearch,
   withStage,
   type DealSort,
+  type StageFilter,
 } from '@/features/deals/deals-query';
-import { dealsApi, type DealStage } from '@/lib/api/endpoints/deals';
+import { dealsApi } from '@/lib/api/endpoints/deals';
 import { useAuth } from '@/lib/auth/use-auth';
 import { formatCount } from '@/lib/format';
 import { useApiResource } from '@/lib/use-api-resource';
@@ -81,7 +82,7 @@ export function DealsPage() {
   const onPage = (page: number) => void navigate({ search: (prev) => ({ ...prev, page }) });
   const onSearch = (search: string) =>
     void navigate({ search: (prev) => withSearch(prev, search) });
-  const onStage = (stage: DealStage | undefined) =>
+  const onStage = (stage: StageFilter | undefined) =>
     void navigate({ search: (prev) => withStage(prev, stage) });
   const onClient = (client: number | undefined) =>
     void navigate({ search: (prev) => withClient(prev, client) });

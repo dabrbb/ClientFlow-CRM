@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/lib/api/errors';
 import type { ApiResource } from '@/lib/use-api-resource';
@@ -8,6 +15,8 @@ import type { ApiResource } from '@/lib/use-api-resource';
 interface SectionCardProps<T> {
   title: string;
   description?: string;
+  /** In the top corner (a link to the whole list). */
+  action?: ReactNode;
   resource: ApiResource<T>;
   isEmpty: (data: T) => boolean;
   empty: string;
@@ -20,6 +29,7 @@ interface SectionCardProps<T> {
 export function SectionCard<T>({
   title,
   description,
+  action,
   resource,
   isEmpty,
   empty,
@@ -61,6 +71,7 @@ export function SectionCard<T>({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
+        {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <CardContent>{body}</CardContent>
     </Card>
