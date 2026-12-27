@@ -39,6 +39,20 @@ export function createNotesApi(client: AxiosInstance) {
       });
       return data;
     },
+
+    // Only the author or an admin (403 otherwise); 404 when the note is gone or its deal is not
+    // visible. Sending the same text again gives the same result, so a retry is safe.
+    async update(id: number, content: string, signal?: AbortSignal): Promise<Note> {
+      assertId(id, 'note');
+      const { data } = await client.patch<Note>(`/notes/${id}`, toBody(content), { signal });
+      return data;
+    },
+
+    // The same rules as update. A physical delete, and not repeatable: a second one is a 404.
+    async remove(id: number, signal?: AbortSignal): Promise<void> {
+      assertId(id, 'note');
+      await client.delete(`/notes/${id}`, { signal });
+    },
   };
 }
 

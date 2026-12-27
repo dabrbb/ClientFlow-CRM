@@ -55,20 +55,33 @@ describe('createNotesApi over HTTP', () => {
     expect(seen).toEqual(['POST /deals/8/notes {"content":"one\\ntwo"}']);
   });
 
-  it('sends nothing for a bad deal id or a blank text', async () => {
+  it('changes and deletes a note by its own id', async () => {
+    await expect(api.update(4, ' new ')).resolves.toEqual(note());
+    await expect(api.remove(4)).resolves.toBeUndefined();
+    expect(seen).toEqual(['PATCH /notes/4 {"content":"new"}', 'DELETE /notes/4']);
+  });
+
+  it('sends nothing for a bad id or a blank text', async () => {
     for (const id of BAD_IDS) {
       expect(await kindOf(api.list(id))).toBe('validation');
       expect(await kindOf(api.create(id, 'x'))).toBe('validation');
+      expect(await kindOf(api.update(id, 'x'))).toBe('validation');
+      expect(await kindOf(api.remove(id))).toBe('validation');
     }
+    expect(await kindOf(api.update(4, ' '))).toBe('validation');
     expect(await kindOf(api.create(8, ' \n '))).toBe('validation');
     expect(seen).toEqual([]);
   });
 
-  it('reports 404 and 5xx, and never repeats a POST by itself', async () => {
+  it('reports 403, 404 and 5xx, and never repeats a write by itself', async () => {
+    expect(await kindOf(api.update(403, 'x'))).toBe('forbidden');
+    expect(await kindOf(api.remove(403))).toBe('forbidden');
+    expect(await kindOf(api.remove(404))).toBe('not_found');
     expect(await kindOf(api.list(404))).toBe('not_found');
     expect(await kindOf(api.create(404, 'x'))).toBe('not_found');
     seen = [];
     expect(await kindOf(api.create(500, 'x'))).toBe('server');
-    expect(seen).toHaveLength(1);
+    expect(await kindOf(api.remove(500))).toBe('server');
+    expect(seen).toHaveLength(2);
   });
 });

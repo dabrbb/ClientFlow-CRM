@@ -11,6 +11,8 @@ const html = (resource: Partial<Props['resource']>, props: Partial<Props> = {}) 
       resource={{ status: 'success', data: null, error: null, reload: vi.fn(), ...resource }}
       selfId={1}
       form={<i>FORM</i>}
+      actions={{ canChange: () => false, disabled: false, onEdit: vi.fn(), onDelete: vi.fn() }}
+      editing={null}
       {...props}
     />,
   );
@@ -43,6 +45,32 @@ describe('NotesCard', () => {
   it('marks only a changed note as edited', () => {
     expect(html({ data: [note()] })).not.toContain('edited');
     expect(html({ data: [note({ updatedAt: '2026-12-02T00:00:00.000Z' })] })).toContain('edited');
+  });
+
+  it('offers Edit and Delete only on the notes I may change', () => {
+    const actions = {
+      canChange: (n: { id: number }) => n.id === 1,
+      disabled: false,
+      onEdit: vi.fn(),
+      onDelete: vi.fn(),
+    };
+    const data = [note({ id: 2, author: other }), note()];
+    const out = html({ data }, { actions });
+    expect(out).toContain('id="edit-note-1"');
+    expect(out).toContain('id="delete-note-1"');
+    expect(out).toContain('aria-label="Delete note by Ann,');
+    expect(out).not.toContain('-note-2"');
+    expect(html({ data }, { actions: { ...actions, disabled: true } })).toMatch(
+      /<button [^>]*id="edit-note-1"[^>]*disabled=""|<button [^>]*disabled=""[^>]*id="edit-note-1"/,
+    );
+  });
+
+  it('shows the edit form instead of the text of that note only', () => {
+    const data = [note({ id: 2, content: 'second' }), note()];
+    const out = html({ data }, { editing: { id: 2, form: <b>EDITING</b> } });
+    expect(out).toContain('EDITING');
+    expect(out).not.toContain('second');
+    expect(out).toContain('Called the client');
   });
 
   it('empty, loading and failed', () => {

@@ -1,14 +1,35 @@
 import type { ReactNode } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { wasEdited } from '@/features/notes/note-form';
+import { deleteButtonId, editButtonId, wasEdited } from '@/features/notes/note-form';
 import type { Note } from '@/lib/api/endpoints/notes';
 import { getErrorMessage, isApiError } from '@/lib/api/errors';
 import { formatDateTime } from '@/lib/format';
 import type { ApiResource } from '@/lib/use-api-resource';
 
-function NoteItem({ note, self }: { note: Note; self: boolean }) {
+export interface NoteActions {
+  canChange: (note: Note) => boolean;
+  /** True while a note is being edited or a request runs: every button waits. */
+  disabled: boolean;
+  onEdit: (note: Note) => void;
+  onDelete: (note: Note) => void;
+}
+
+function NoteItem({
+  note,
+  self,
+  actions,
+  editForm,
+}: {
+  note: Note;
+  self: boolean;
+  actions: NoteActions;
+  /** Shown instead of the text and the buttons while this note is being edited. */
+  editForm: ReactNode;
+}) {
+  const about = `note by ${note.author.name}, ${formatDateTime(note.createdAt)}`;
   return (
     <li className="grid gap-1.5 py-4 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -19,8 +40,38 @@ function NoteItem({ note, self }: { note: Note; self: boolean }) {
           {wasEdited(note) && ` · edited ${formatDateTime(note.updatedAt)}`}
         </span>
       </div>
-      {/* Plain text on purpose: a note is written by users and is never treated as HTML. */}
-      <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">{note.content}</p>
+      {editForm ?? (
+        <>
+          {/* Plain text on purpose: a note is written by users and is never treated as HTML. */}
+          <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">{note.content}</p>
+          {actions.canChange(note) && (
+            <div className="-ml-2 flex flex-wrap gap-1">
+              <Button
+                id={editButtonId(note.id)}
+                variant="ghost"
+                size="sm"
+                disabled={actions.disabled}
+                aria-label={`Edit ${about}`}
+                onClick={() => actions.onEdit(note)}
+              >
+                <Pencil aria-hidden="true" />
+                Edit
+              </Button>
+              <Button
+                id={deleteButtonId(note.id)}
+                variant="ghost"
+                size="sm"
+                disabled={actions.disabled}
+                aria-label={`Delete ${about}`}
+                onClick={() => actions.onDelete(note)}
+              >
+                <Trash2 aria-hidden="true" />
+                Delete
+              </Button>
+            </div>
+          )}
+        </>
+      )}
     </li>
   );
 }
@@ -32,6 +83,8 @@ export function NotesCard({
   selfId,
   notice,
   form,
+  actions,
+  editing,
 }: {
   resource: Pick<ApiResource<Note[]>, 'status' | 'data' | 'error' | 'reload'>;
   /** The signed-in user: their notes get a "You" mark. */
@@ -40,6 +93,9 @@ export function NotesCard({
   notice?: ReactNode;
   /** The "New note" form; not shown when the deal turned out to be unavailable. */
   form: ReactNode;
+  actions: NoteActions;
+  /** The note being edited and its form; null for none. */
+  editing: { id: number; form: ReactNode } | null;
 }) {
   const { status, data, error, reload } = resource;
   const unavailable = status === 'error' && isApiError(error) && error.kind === 'not_found';
@@ -50,7 +106,13 @@ export function NotesCard({
       data.length > 0 ? (
         <ul className="divide-y" aria-label="Notes">
           {data.map((note) => (
-            <NoteItem key={note.id} note={note} self={note.author.id === selfId} />
+            <NoteItem
+              key={note.id}
+              note={note}
+              self={note.author.id === selfId}
+              actions={actions}
+              editForm={editing?.id === note.id ? editing.form : null}
+            />
           ))}
         </ul>
       ) : (

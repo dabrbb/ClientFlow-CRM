@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -16,7 +16,7 @@ export function NoteForm({
   pendingLabel,
   submitDisabled = false,
   notice,
-  fieldRef,
+  autoFocus,
   onChange,
   onSubmit,
   onCancel,
@@ -31,7 +31,8 @@ export function NoteForm({
   submitDisabled?: boolean;
   /** Above the field: what went wrong with the last attempt. */
   notice?: ReactNode;
-  fieldRef?: Ref<HTMLTextAreaElement>;
+  /** Take the focus on mount (a form the user has just opened). */
+  autoFocus?: boolean;
   onChange: (value: string) => void;
   onSubmit: () => void;
   /** Left out, there is no Cancel button. */
@@ -54,7 +55,7 @@ export function NoteForm({
       <Label htmlFor={id}>{label}</Label>
       <Textarea
         id={id}
-        ref={fieldRef}
+        autoFocus={autoFocus}
         value={value}
         disabled={pending}
         className="max-h-80"

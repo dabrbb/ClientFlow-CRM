@@ -439,7 +439,11 @@ same for an open and a closed deal.
   cleared and the list is loaded once. After an unknown outcome (network, timeout, 5xx) the text is **kept**, the
   list is loaded once and a warning asks to check it first: a second add would make a second note, so the request
   is never repeated by itself.
-- **Leaving with unsaved text** asks once for the whole page, whether it is the note, the deal form or both
+- **Edit and Delete** are shown to the author and to an admin; anyone else who sees the note gets a 403 from the API.
+  One note is edited at a time, in place. Nothing is sent when the text did not change. A failed save keeps the form
+  and the text; after an unknown outcome Save can be pressed again (the same text twice is safe). A delete is
+  permanent, so it is confirmed first; after an unknown outcome the list is loaded once and the request is not repeated.
+- **Leaving with unsaved text** asks once for the whole page, whether it is a new note, a note being edited, the deal form or all of them
   (`DealDetailsPage` owns the only `UnsavedChangesGuard`; the forms report through `onDirtyChange`).
 
 ### Creating a deal
@@ -578,7 +582,7 @@ src/
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
   features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
-  features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard and NoteForm (stateless), note-form (text rules), note-notice (the words after a write)
+  features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard, NoteForm and DeleteNoteConfirm (stateless), DeleteNoteDialog, note-form (text rules), note-notice (the words after a write)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
   pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Login) and placeholders for the other sections
   hooks/use-mobile.ts            breakpoint hook used by the sidebar

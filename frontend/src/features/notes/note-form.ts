@@ -19,6 +19,19 @@ export function noteCounter(text: string): string | null {
   return length >= COUNTER_FROM ? `${length} / ${NOTE_MAX}` : null;
 }
 
+// Seeing a note does not allow changing it. This only hides the buttons: the API is the real guard.
+export const canChangeNote = (
+  note: Pick<Note, 'author'>,
+  user: { id: number; role: 'ADMIN' | 'MANAGER' } | null,
+): boolean => user !== null && (user.role === 'ADMIN' || user.id === note.author.id);
+
+export const hasNewText = (note: Pick<Note, 'content'>, text: string): boolean =>
+  text.trim() !== note.content.trim();
+
+// Ids of a note's buttons, so focus can return to them.
+export const editButtonId = (id: number) => `edit-note-${id}`;
+export const deleteButtonId = (id: number) => `delete-note-${id}`;
+
 // Whether the note was changed after it was written.
 export const wasEdited = (note: Pick<Note, 'createdAt' | 'updatedAt'>): boolean =>
   new Date(note.updatedAt).getTime() > new Date(note.createdAt).getTime();

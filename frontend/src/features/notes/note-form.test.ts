@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isBlank, NOTE_MAX, noteCounter, noteError, wasEdited } from '@/features/notes/note-form';
+import { note } from '@/test/fixtures';
+import {
+  canChangeNote,
+  hasNewText,
+  isBlank,
+  NOTE_MAX,
+  noteCounter,
+  noteError,
+  wasEdited,
+} from '@/features/notes/note-form';
 
 describe('the text of a note', () => {
   it.each(['', ' ', '\n\t  \n'])('%j is blank', (text) => expect(isBlank(text)).toBe(true));
@@ -20,6 +29,23 @@ describe('the text of a note', () => {
     expect(noteCounter('x'.repeat(4499))).toBeNull();
     expect(noteCounter('x'.repeat(4500))).toBe('4500 / 5000');
     expect(noteCounter('x'.repeat(5001))).toBe('5001 / 5000');
+  });
+});
+
+describe('canChangeNote', () => {
+  const mine = note();
+  it('the author and any admin may, another manager may not', () => {
+    expect(canChangeNote(mine, { id: 1, role: 'MANAGER' })).toBe(true);
+    expect(canChangeNote(mine, { id: 2, role: 'MANAGER' })).toBe(false);
+    expect(canChangeNote(mine, { id: 2, role: 'ADMIN' })).toBe(true);
+    expect(canChangeNote(mine, null)).toBe(false);
+  });
+});
+
+describe('hasNewText', () => {
+  it('ignores spaces around the text but not inside it', () => {
+    expect(hasNewText({ content: 'a b' }, ' a b\n')).toBe(false);
+    expect(hasNewText({ content: 'a b' }, 'a\nb')).toBe(true);
   });
 });
 
