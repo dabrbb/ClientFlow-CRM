@@ -231,6 +231,27 @@ describe('ClientsController (HTTP, no database)', () => {
       expect(clientsService.updateClient).toHaveBeenCalledWith(5, { name: 'New' }, signedInUser);
     });
 
+    it('changes the status alone', async () => {
+      clientsService.updateClient.mockResolvedValue({ ...aClient, status: 'ACTIVE' });
+
+      const res = await request(app.getHttpServer()).patch('/clients/5').send({ status: 'ACTIVE' });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ status: 'ACTIVE' });
+      expect(clientsService.updateClient).toHaveBeenCalledWith(
+        5,
+        { status: 'ACTIVE' },
+        signedInUser,
+      );
+    });
+
+    it.each([null, 'WON'])('answers 400 for the status %s', async (status) => {
+      const res = await request(app.getHttpServer()).patch('/clients/5').send({ status });
+
+      expect(res.status).toBe(400);
+      expect(clientsService.updateClient).not.toHaveBeenCalled();
+    });
+
     it('answers 404 when the service hides the client', async () => {
       clientsService.updateClient.mockRejectedValue(new NotFoundException('Client not found'));
 

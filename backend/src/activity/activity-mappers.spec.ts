@@ -57,6 +57,32 @@ describe('activity mappers', () => {
       expect(drafts[0].details).toEqual({ fields: ['phone'] });
     });
 
+    it('a new status is its own CHANGE_STATUS record, not an UPDATE', () => {
+      expect(clientUpdated(ctx({ params: { id: '5' }, body: { status: 'ACTIVE' } }))).toEqual([
+        {
+          action: 'CHANGE_STATUS',
+          entity: 'Client',
+          entityId: 5,
+          details: { status: 'ACTIVE' },
+        },
+      ]);
+    });
+
+    it('a status sent with other fields gives two records', () => {
+      const drafts = clientUpdated(
+        ctx({ params: { id: '5' }, body: { name: 'New Name', status: 'LOST' } }),
+      );
+
+      expect(drafts.map(({ action, details }) => ({ action, details }))).toEqual([
+        { action: 'CHANGE_STATUS', details: { status: 'LOST' } },
+        { action: 'UPDATE', details: { fields: ['name'] } },
+      ]);
+    });
+
+    it('a task status is not logged for a client', () => {
+      expect(clientUpdated(ctx({ params: { id: '5' }, body: { status: 'DONE' } }))).toEqual([]);
+    });
+
     it('UPDATE records nothing when no known field was sent', () => {
       expect(clientUpdated(ctx({ params: { id: '5' }, body: {} }))).toEqual([]);
     });

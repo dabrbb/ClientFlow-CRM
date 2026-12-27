@@ -1,4 +1,4 @@
-import { DealStage, TaskStatus } from '@prisma/client';
+import { ClientStatus, DealStage, TaskStatus } from '@prisma/client';
 
 import type { ActivityEntity } from './activity-actions';
 import type {
@@ -65,8 +65,19 @@ export const clientCreated: ActivityMapper = (context) => [
   { action: 'CREATE', entity: 'Client', entityId: responseId(context) },
 ];
 
-export const clientUpdated: ActivityMapper = (context) =>
-  update('Client', paramId(context, 'id'), changedFields(bodyOf(context), CLIENT_FIELDS));
+export const clientUpdated: ActivityMapper = (context) => {
+  const body = bodyOf(context);
+  const entityId = paramId(context, 'id');
+  const status = asEnum(body.status, ClientStatus);
+
+  const drafts: ActivityDraft[] = [];
+
+  if (status) {
+    drafts.push({ action: 'CHANGE_STATUS', entity: 'Client', entityId, details: { status } });
+  }
+
+  return [...drafts, ...update('Client', entityId, changedFields(body, CLIENT_FIELDS))];
+};
 
 export const clientClaimed: ActivityMapper = (context) => [
   { action: 'CLAIM', entity: 'Client', entityId: paramId(context, 'id') },
