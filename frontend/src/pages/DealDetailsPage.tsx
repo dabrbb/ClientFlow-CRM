@@ -6,6 +6,7 @@ import { parseDealId } from '@/features/deals/deal-id';
 import { DealDetailsContent, DealNotFound } from '@/features/deals/DealDetailsContent';
 import { EditableDealCard } from '@/features/deals/EditableDealCard';
 import type { DealsPageParams } from '@/features/deals/deals-query';
+import { DealTasksSection } from '@/features/tasks/DealTasksSection';
 import { NotesSection } from '@/features/notes/NotesSection';
 import { dealsApi, type Deal } from '@/lib/api/endpoints/deals';
 import { useApiResource } from '@/lib/use-api-resource';
@@ -30,14 +31,14 @@ function BackLink({ list }: { list: DealsPageParams }) {
 
 // One question for everything unsaved on the page: with a guard of its own in each form, leaving
 // would ask twice.
-function unsavedText(deal: boolean, note: boolean): string {
-  const what =
-    deal && note
-      ? 'unsaved changes to this deal and an unsaved note'
-      : note
-        ? 'an unsaved note'
-        : 'unsaved changes to this deal';
-  return `You have ${what}. If you leave now, ${note && !deal ? 'it' : 'they'} will be lost.`;
+function unsavedText(dirty: { deal: boolean; task: boolean; note: boolean }): string {
+  const what = [
+    dirty.deal && 'unsaved changes to this deal',
+    dirty.task && 'unsaved changes to a task',
+    dirty.note && 'an unsaved note',
+  ].filter(Boolean);
+  const onlyNote = dirty.note && what.length === 1;
+  return `You have ${what.join(' and ')}. If you leave now, ${onlyNote ? 'it' : 'they'} will be lost.`;
 }
 
 function DealDetailsLoader({ id, list }: { id: number; list: DealsPageParams }) {
@@ -47,6 +48,7 @@ function DealDetailsLoader({ id, list }: { id: number; list: DealsPageParams }) 
   // carries over to another deal.
   const [baseline, setBaseline] = useState<Deal | null>(null);
   const [dealDirty, setDealDirty] = useState(false);
+  const [taskDirty, setTaskDirty] = useState(false);
   const [noteDirty, setNoteDirty] = useState(false);
   const shown = { ...resource, data: baseline ?? resource.data };
   const clientLink = (client: Deal['client'], children: ReactNode) => (
@@ -61,8 +63,8 @@ function DealDetailsLoader({ id, list }: { id: number; list: DealsPageParams }) 
   return (
     <>
       <UnsavedChangesGuard
-        when={dealDirty || noteDirty}
-        description={unsavedText(dealDirty, noteDirty)}
+        when={dealDirty || taskDirty || noteDirty}
+        description={unsavedText({ deal: dealDirty, task: taskDirty, note: noteDirty })}
       />
       <DealDetailsContent
         resource={shown}
@@ -76,6 +78,7 @@ function DealDetailsLoader({ id, list }: { id: number; list: DealsPageParams }) 
               onDirtyChange={setDealDirty}
               clientLink={clientLink}
             />
+            <DealTasksSection deal={deal} onDirtyChange={setTaskDirty} />
             <NotesSection dealId={deal.id} onDirtyChange={setNoteDirty} />
           </div>
         )}

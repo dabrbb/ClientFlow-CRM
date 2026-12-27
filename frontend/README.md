@@ -3,7 +3,7 @@
 The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
 managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
-between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14), the Tasks list (F15) and working with tasks (F16). Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
+between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14), the Tasks list (F15), working with tasks (F16) and the tasks of a deal (F17). Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
 
 ## Stack
 
@@ -430,7 +430,18 @@ Known limits: the table scales to a few thousand deals (everything is loaded and
   card stays while a reload runs.
 - **Actions.** Next to the title the card has **Edit** and **Change stage** (or, for a deal in a final stage, a short
   note instead of the second button). They are the same for an admin and a manager; the API decides who may change
-  which deal and answers 404 for any deal the caller cannot see. Under the card are the deal's notes ("Notes of a deal"); its tasks are not built yet.
+  which deal and answers 404 for any deal the caller cannot see. Under the card are the deal's tasks ("Tasks of a deal") and notes ("Notes of a deal").
+
+### Tasks of a deal
+
+The **Tasks** section between the deal card and the notes (`DealTasksSection`) loads on its own once the deal has
+loaded, so a failure here never touches the card or the notes. The API has no filter by deal, so it reads the whole
+`GET /tasks` and keeps this deal's tasks in the browser.
+
+- **Open tasks** come first, the soonest due on top; Done and Cancelled are folded under **Show closed (N)**.
+- **New task** is the dialog of the Tasks page with the deal fixed. The status menu and the task's dialog are the same
+  too, with the same rules ("Working with tasks"): both places share `useTaskWrites`.
+- It works the same for an open and a closed deal: the API allows tasks on both.
 
 ### Notes of a deal
 
@@ -449,7 +460,7 @@ same for an open and a closed deal.
   One note is edited at a time, in place. Nothing is sent when the text did not change. A failed save keeps the form
   and the text; after an unknown outcome Save can be pressed again (the same text twice is safe). A delete is
   permanent, so it is confirmed first; after an unknown outcome the list is loaded once and the request is not repeated.
-- **Leaving with unsaved text** asks once for the whole page, whether it is a new note, a note being edited, the deal form or all of them
+- **Leaving with unsaved text** asks once for the whole page, whether it is a new note, a note being edited, a task, the deal form or all of them
   (`DealDetailsPage` owns the only `UnsavedChangesGuard`; the forms report through `onDirtyChange`).
 
 ### Creating a deal
@@ -628,7 +639,7 @@ src/
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
   features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
-  features/tasks/                the Tasks list: tasks-query (URL state, filter, sort, page), task-rules (open, overdue; used by the Dashboard too), TasksToolbar, TasksTable, TasksContent, TaskStatusMenu; writes: CreateTaskDialog, EditTaskDialog, TaskFields, TaskDealPicker, task-form (rules, bodies), task-update (one PATCH, one read), task-notice, use-assignees
+  features/tasks/                the Tasks list: tasks-query (URL state, filter, sort, page), task-rules (open, overdue; used by the Dashboard too), TasksToolbar, TasksTable, TasksContent, TaskStatusMenu; writes: CreateTaskDialog, EditTaskDialog, TaskFields, TaskDealPicker, task-form (rules, bodies), task-update (one PATCH, one read), task-notice, use-assignees, use-task-writes (shared by the Tasks page and the deal page); DealTasksSection, DealTasksCard, deal-tasks
   features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard, NoteForm and DeleteNoteConfirm (stateless), DeleteNoteDialog, note-form (text rules), note-notice (the words after a write)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
   pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Tasks, Login) and placeholders for the other sections
