@@ -1,6 +1,6 @@
 # ClientFlow CRM: backend
 
-A REST API for a small-team CRM: clients, deals and tasks, with JWT authentication, roles and per-client access. Built with **NestJS 11**, **Prisma 6** and **PostgreSQL**, documented with Swagger/OpenAPI. A web client (React + Vite) lives in `frontend/` and is still in progress; it talks to this API only over HTTP and needs `CORS_ORIGIN=http://localhost:5173`. See [frontend/README.md](../frontend/README.md).
+A REST API for a small-team CRM: clients, deals and tasks, with JWT authentication, roles and per-client access. Built with **NestJS 11**, **Prisma 6** and **PostgreSQL**, documented with Swagger/OpenAPI. The web client (React + Vite) lives in `frontend/` and talks to this API only over HTTP: its dev server needs `CORS_ORIGIN=http://localhost:5173`, while in Docker it goes through the same address as the page and needs no CORS. See [frontend/README.md](../frontend/README.md).
 
 The project overview, the architecture diagram, the roadmap and the **Docker Compose** setup are in the [root README](../README.md). This file covers what the backend does, how to run it without Docker, the seed and the commands.
 
@@ -398,9 +398,9 @@ npx prisma migrate dev --name <name>   # create and apply a new migration (devel
 
 The suite runs with `npm test` (single file: `npm test -- src/auth/auth.service.spec.ts`). It consists of unit tests, HTTP tests of the controllers with a mocked service, and integration tests that boot the real application module with only the database client replaced by a mock, so none of it needs a database. The guard tests fail when a new route is added without its audit-log marker or its Swagger annotations.
 
-Always go through `npm test`: several dependencies are ESM-only and Jest needs Node's `--experimental-vm-modules` flag, which the script sets (Node prints an `ExperimentalWarning` for it; it is harmless). Date-dependent code should be checked under several time zones, for example `TZ=Asia/Tokyo npm test` (bash syntax).
+Always go through `npm test`: several dependencies are ESM-only and Jest needs Node's `--experimental-vm-modules` flag, which the script sets (Node prints an `ExperimentalWarning` for it; it is harmless). Date-dependent code should be checked under several time zones, for example `TZ=Asia/Tokyo npm test` on Linux or macOS. On Windows use PowerShell (`$env:TZ='Asia/Tokyo'; npm test; Remove-Item Env:TZ`): Git Bash does not pass the zone name on to Node.
 
-The e2e script (`npm run test:e2e`) does not work yet: it still contains the starter test. End-to-end tests against a real database are postponed to a separate task.
+The e2e script (`npm run test:e2e`) does not work yet: it still contains the starter test. End-to-end tests against a real database are a separate task. CI (GitHub Actions) runs the type-check, lint, the suite above, the build and `npm audit` on every pull request.
 
 ### Notes
 
