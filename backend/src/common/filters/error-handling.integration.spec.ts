@@ -177,6 +177,29 @@ describe('Error handling through the real AppModule', () => {
     });
   });
 
+  // The body is parsed before the guards, so no token is needed to get these answers.
+  describe('a body that cannot be read', () => {
+    const JSON_TYPE = 'application/json';
+
+    it.each<[string, number, Record<string, string>, string]>([
+      ['larger than 100 KB', 413, {}, JSON.stringify({ name: 'x'.repeat(110 * 1024) })],
+      ['an unknown charset', 415, { 'Content-Type': `${JSON_TYPE}; charset=foo` }, '{"a":1}'],
+      ['an unknown compression', 415, { 'Content-Encoding': 'foo' }, '{"a":1}'],
+      ['not really gzip', 400, { 'Content-Encoding': 'gzip' }, '{"a":1}'],
+      ['a malformed content type', 400, { 'Content-Type': `${JSON_TYPE}; charset` }, '{"a":1}'],
+    ])('%s is a %i and is not logged as a server error', async (_n, status, headers, body) => {
+      const res = await http()
+        .post('/auth/login')
+        .set({ 'Content-Type': JSON_TYPE, ...headers })
+        .send(body)
+        .expect(status);
+
+      expectShape(res.body, status, '/auth/login');
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(loggerError).not.toHaveBeenCalled();
+    });
+  });
+
   describe('two registrations of one email at the same time', () => {
     const user: User = {
       id: 10,

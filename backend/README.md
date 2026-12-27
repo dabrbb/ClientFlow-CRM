@@ -46,7 +46,7 @@ Every error, whoever raises it, leaves the API in one shape:
 ```
 
 - `error` is the HTTP reason phrase; `path` is the request URL; `message` is a string, or a list of strings for validation errors (400).
-- **Statuses.** 400 invalid input (also a non-numeric id in the path); 401 missing, invalid or expired token; 403 not allowed for your role; 404 not found or not visible to you; 409 conflict with the current state; 500 unexpected error.
+- **Statuses.** 400 invalid input (also a non-numeric id in the path); 401 missing, invalid or expired token; 403 not allowed for your role; 404 not found or not visible to you; 409 conflict with the current state; 413 request body over 100 KB; 415 unsupported charset or compression of the body; 500 unexpected error.
 - **Database errors.** A unique-constraint violation is a 409 (`A record with the same unique value already exists`), also when two requests race, for example two simultaneous registrations of one email. A missing record reported by the database is a 404 (`Record not found`). The texts are fixed: column names and values never reach the client.
 - **Unexpected errors** are a 500 with `Internal server error`. The real error and its stack are written only to the server log.
 - **`PATCH` bodies.** An update must contain at least one field (an empty object or an array is a 400), and `null` is rejected for required fields (for example a client `name`, a deal `title`, a task `status`). For fields that may be empty, `null` clears the value (for example a client `phone`, a task `dueDate`).
