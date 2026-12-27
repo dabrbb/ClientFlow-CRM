@@ -1,5 +1,6 @@
 import { isRealDate } from '@/features/deals/deal-form';
 import { isOpenTask } from '@/features/tasks/task-rules';
+import type { Deal } from '@/lib/api/endpoints/deals';
 import type { ApiError } from '@/lib/api/errors';
 import type { CreateTaskBody, Task, TaskStatus, UpdateTaskBody } from '@/lib/api/endpoints/tasks';
 
@@ -46,6 +47,20 @@ export function validateText(text: TaskText): TaskFormErrors {
 export const firstError = (errors: TaskFormErrors): TaskField | null =>
   TASK_FIELDS.find((field) => errors[field] !== undefined) ?? null;
 
+// What to show: the local errors once the form was submitted, and the API's, which win.
+export function shownErrors(
+  local: TaskFormErrors,
+  server: TaskFormErrors,
+  submitted: boolean,
+): TaskFormErrors {
+  const shown: TaskFormErrors = {};
+  for (const field of TASK_FIELDS) {
+    const message = server[field] ?? (submitted ? local[field] : undefined);
+    if (message) shown[field] = message;
+  }
+  return shown;
+}
+
 // ----- the assignee -----
 
 export interface Person {
@@ -64,6 +79,18 @@ export function chooseAssignee(
   const allowed = (id: number | null) => options.some((person) => person.id === id);
   if (allowed(picked)) return picked;
   return allowed(selfId) ? selfId : null;
+}
+
+// ----- the deal -----
+
+// More rows than this are not drawn; typing narrows the list.
+export const DEAL_PICK_LIMIT = 50;
+
+export function matchingDeals(deals: readonly Deal[], search: string): Deal[] {
+  const needle = search.trim().toLocaleLowerCase();
+  return deals.filter((deal) =>
+    `${deal.title} ${deal.client.name}`.toLocaleLowerCase().includes(needle),
+  );
 }
 
 // ----- creating -----

@@ -15,7 +15,7 @@ import {
   type TaskScope,
   type TasksPageParams,
 } from '@/features/tasks/tasks-query';
-import { openButtonId } from '@/features/tasks/TasksTable';
+import { openButtonId } from '@/features/tasks/task-dom';
 import { TasksToolbar } from '@/features/tasks/TasksToolbar';
 import { tasksApi, type Task, type TaskStatus } from '@/lib/api/endpoints/tasks';
 import { useAuth } from '@/lib/auth/use-auth';

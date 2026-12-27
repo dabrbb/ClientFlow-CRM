@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ChevronDown, Loader2 } from 'lucide-react';
 import { taskStatusValues } from '@/api/schema';
 import {
@@ -25,6 +26,9 @@ export function TaskStatusMenu({
   disabled: boolean;
   onStatus: (status: TaskStatus) => void;
 }) {
+  // After a choice the page's message takes the focus. The menu gives it back to this button only
+  // when its closing animation ends, which can be after a fast answer.
+  const chosen = useRef(false);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -40,11 +44,19 @@ export function TaskStatusMenu({
           <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-40">
+      <DropdownMenuContent
+        className="w-40"
+        onCloseAutoFocus={(event) => {
+          if (chosen.current) event.preventDefault();
+          chosen.current = false;
+        }}
+      >
         <DropdownMenuRadioGroup
           value={task.status}
           onValueChange={(next) => {
-            if (next !== task.status) onStatus(next as TaskStatus);
+            if (next === task.status) return;
+            chosen.current = true;
+            onStatus(next as TaskStatus);
           }}
         >
           {taskStatusValues.map((status) => (

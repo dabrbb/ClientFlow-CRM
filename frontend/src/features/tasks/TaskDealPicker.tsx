@@ -1,22 +1,13 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DEAL_PICK_LIMIT, matchingDeals } from '@/features/tasks/task-form';
 import type { Deal } from '@/lib/api/endpoints/deals';
 import { getErrorMessage } from '@/lib/api/errors';
 import type { ApiResource } from '@/lib/use-api-resource';
 
-// More rows than this are not drawn; typing narrows the list.
-export const DEAL_PICK_LIMIT = 50;
-
 const ROW =
   'flex cursor-pointer items-center gap-3 px-3 py-2 text-sm has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring';
-
-export function matchingDeals(deals: readonly Deal[], search: string): Deal[] {
-  const needle = search.trim().toLocaleLowerCase();
-  return deals.filter((deal) =>
-    `${deal.title} ${deal.client.name}`.toLocaleLowerCase().includes(needle),
-  );
-}
 
 // The optional deal of a new task. "No deal" is a choice like any other, so a choice can be undone.
 // The deals are loaded once and searched here; if they cannot be loaded, a task without a deal can

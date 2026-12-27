@@ -16,6 +16,7 @@ import {
   EMPTY_TASK,
   fieldErrorsFromApi,
   firstError,
+  shownErrors,
   toCreateBody,
   validateText,
   type TaskField,
@@ -23,7 +24,8 @@ import {
 } from '@/features/tasks/task-form';
 import { createTaskResult, type TaskNotice } from '@/features/tasks/task-notice';
 import { TaskDealPicker } from '@/features/tasks/TaskDealPicker';
-import { AssigneeField, focusTaskField, TaskTextFields } from '@/features/tasks/TaskFields';
+import { focusTaskField } from '@/features/tasks/task-dom';
+import { AssigneeField, TaskTextFields } from '@/features/tasks/TaskFields';
 import type { TasksPageParams } from '@/features/tasks/tasks-query';
 import { useAssignees } from '@/features/tasks/use-assignees';
 import type { ActionOutcome } from '@/lib/action-runner';
@@ -130,7 +132,7 @@ function CreateTaskForm({
 
   const local: TaskFormErrors = validateText(text);
   if (assigneeId === null && !nobody) local.assigneeId = 'Choose an assignee.';
-  const errors = { ...(submitted ? local : {}), ...server };
+  const errors = shownErrors(local, server, submitted);
 
   const clearServer = (field: TaskField) =>
     setServer((current) => ({ ...current, [field]: undefined }));

@@ -24,6 +24,7 @@ import { UnsavedChangesGuard } from '@/features/clients/UnsavedChangesGuard';
 import {
   fieldErrorsFromApi,
   firstError,
+  shownErrors,
   textFromTask,
   toUpdateBody,
   validateEdit,
@@ -32,7 +33,8 @@ import {
 } from '@/features/tasks/task-form';
 import { editNotice, savedNotice, type TaskNotice } from '@/features/tasks/task-notice';
 import { updateTask, type TaskUpdateResult } from '@/features/tasks/task-update';
-import { AssigneeField, focusTaskField, TaskTextFields } from '@/features/tasks/TaskFields';
+import { focusTaskField } from '@/features/tasks/task-dom';
+import { AssigneeField, TaskTextFields } from '@/features/tasks/TaskFields';
 import type { TasksPageParams } from '@/features/tasks/tasks-query';
 import { useAssignees } from '@/features/tasks/use-assignees';
 import {
@@ -182,7 +184,7 @@ function EditTaskForm({
   const body = toUpdateBody(task, { text, status, assigneeId });
   const dirty = Object.keys(body).length > 0;
   const local = validateEdit(task, body, text, former !== undefined);
-  const errors = { ...(submitted ? local : {}), ...server };
+  const errors = shownErrors(local, server, submitted);
 
   useEffect(() => {
     onDirtyChange(dirty);

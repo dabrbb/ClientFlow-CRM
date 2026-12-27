@@ -10,23 +10,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import type { Person, TaskField, TaskText, TaskTextField } from '@/features/tasks/task-form';
+import { TASK_FIELD_IDS } from '@/features/tasks/task-dom';
+import type { Person, TaskText, TaskTextField } from '@/features/tasks/task-form';
 import { getErrorMessage } from '@/lib/api/errors';
 import type { Assignees } from '@/features/tasks/use-assignees';
 
-// The fields shared by the "new task" and "edit task" forms, without state. Only one of the two
-// forms is ever open, so the ids can be fixed.
-
-export const TASK_FIELD_IDS: Record<TaskField, string> = {
-  title: 'task-title',
-  description: 'task-description',
-  dueDate: 'task-due',
-  assigneeId: 'task-assignee',
-};
-
-// The inputs are disabled while a request runs; wait for the re-enabled ones.
-export const focusTaskField = (field: TaskField) =>
-  requestAnimationFrame(() => document.getElementById(TASK_FIELD_IDS[field])?.focus());
+// The fields shared by the "new task" and "edit task" forms, without state.
 
 function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? (

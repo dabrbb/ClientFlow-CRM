@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { openButtonId } from '@/features/tasks/task-dom';
 import { isOverdue } from '@/features/tasks/task-rules';
 import type { TaskSort, TasksPageParams } from '@/features/tasks/tasks-query';
 import { TaskStatusMenu } from '@/features/tasks/TaskStatusMenu';
@@ -35,8 +36,6 @@ export interface TaskActions {
   onStatus: (task: Task, status: TaskStatus) => void;
   onOpen: (task: Task) => void;
 }
-
-export const openButtonId = (id: number) => `open-task-${id}`;
 
 function DueDate({ task, now }: { task: Task; now: Date }) {
   if (task.dueDate === null) return <EmptyValue />;
