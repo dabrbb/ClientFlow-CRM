@@ -8,7 +8,12 @@ import {
   type TaskSort,
   type TasksPageParams,
 } from '@/features/tasks/tasks-query';
-import { TasksTable, TasksTableSkeleton, type DealLinkRenderer } from '@/features/tasks/TasksTable';
+import {
+  TasksTable,
+  TasksTableSkeleton,
+  type DealLinkRenderer,
+  type TaskActions,
+} from '@/features/tasks/TasksTable';
 import type { Task } from '@/lib/api/endpoints/tasks';
 import type { ApiResource } from '@/lib/use-api-resource';
 
@@ -32,6 +37,7 @@ export function TasksContent({
   onClear,
   onAllStatuses,
   dealLink,
+  actions,
 }: {
   resource: Pick<ApiResource<Task[]>, 'status' | 'data' | 'error' | 'reload'>;
   params: TasksPageParams;
@@ -42,6 +48,7 @@ export function TasksContent({
   /** Show the closed tasks too: the way on when nothing is open. */
   onAllStatuses: () => void;
   dealLink: DealLinkRenderer;
+  actions: TaskActions;
 }) {
   const mine = params.scope === 'mine';
   return (
@@ -59,6 +66,7 @@ export function TasksContent({
                 sorting={params}
                 onSort={onSort}
                 dealLink={dealLink}
+                actions={actions}
               />
               <ClientsPagination
                 meta={{

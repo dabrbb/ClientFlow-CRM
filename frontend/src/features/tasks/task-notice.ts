@@ -2,7 +2,9 @@ import { shortName } from '@/features/clients/pool-claim';
 import { isUnknownOutcome } from '@/features/deals/deal-form';
 import { filterTasks, type TasksPageParams } from '@/features/tasks/tasks-query';
 import type { ActionOutcome } from '@/lib/action-runner';
-import type { Task } from '@/lib/api/endpoints/tasks';
+import type { TaskUpdateResult } from '@/features/tasks/task-update';
+import type { Task, TaskStatus } from '@/lib/api/endpoints/tasks';
+import { TASK_STATUS_LABELS } from '@/lib/labels';
 
 // What the Tasks page says after a write. Pure. The server's own text is never shown for a 5xx.
 
@@ -62,5 +64,43 @@ export function createTaskResult(
       };
     default:
       return { kind: 'refused', message: error.message };
+  }
+}
+
+const GONE = 'This task is no longer available to you, so it was not changed.';
+
+// After choosing a status in the list.
+export function statusNotice(
+  result: TaskUpdateResult,
+  task: Pick<Task, 'title'>,
+  status: TaskStatus,
+  params: TasksPageParams,
+  selfId: number | null,
+): TaskNotice {
+  const what = shortName(task.title);
+  const label = TASK_STATUS_LABELS[status];
+  switch (result.kind) {
+    case 'saved': {
+      const listed = { ...result.task, assigneeId: result.task.assignee.id };
+      return {
+        tone: 'success',
+        message: `${what}: the status is now “${label}”.${hiddenNote(listed, params, selfId)}`,
+      };
+    }
+    case 'not_saved':
+      return {
+        tone: 'warning',
+        message: `The status of ${what} was not changed. It is still “${TASK_STATUS_LABELS[result.task.status]}”; you can try again.`,
+      };
+    case 'unsure':
+      return {
+        tone: 'warning',
+        message: `Could not confirm that the status of ${what} was changed. Check the list; choosing the same status again is safe.`,
+      };
+    case 'refused':
+      return {
+        tone: 'error',
+        message: result.error.kind === 'not_found' ? GONE : result.error.message,
+      };
   }
 }

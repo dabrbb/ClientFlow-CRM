@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { ActionNotice } from '@/features/clients/ActionNotice';
 import { CreateTaskDialog } from '@/features/tasks/CreateTaskDialog';
-import type { TaskNotice } from '@/features/tasks/task-notice';
+import { statusNotice, type TaskNotice } from '@/features/tasks/task-notice';
+import { updateTask } from '@/features/tasks/task-update';
 import { TasksContent } from '@/features/tasks/TasksContent';
 import {
   cleared,
@@ -14,9 +15,10 @@ import {
   type TasksPageParams,
 } from '@/features/tasks/tasks-query';
 import { TasksToolbar } from '@/features/tasks/TasksToolbar';
-import { tasksApi } from '@/lib/api/endpoints/tasks';
+import { tasksApi, type Task, type TaskStatus } from '@/lib/api/endpoints/tasks';
 import { useAuth } from '@/lib/auth/use-auth';
 import { formatCount } from '@/lib/format';
+import { useApiAction } from '@/lib/use-api-action';
 import { useApiResource } from '@/lib/use-api-resource';
 
 // A route API instead of importing the route: the route file imports this page.
@@ -51,6 +53,21 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
   const onSettled = (next: TaskNotice) => {
     setNotice((previous) => ({ ...next, key: (previous?.key ?? 0) + 1 }));
     resource.reload();
+  };
+
+  const statusChange = useApiAction(({ id, status }: { id: number; status: TaskStatus }) =>
+    updateTask(tasksApi, id, { status }),
+  );
+  // The filters may change while the request runs; the answer is about the list on screen then.
+  const latestParams = useRef(params);
+  useEffect(() => {
+    latestParams.current = params;
+  });
+  const onStatus = async (task: Task, status: TaskStatus) => {
+    const outcome = await statusChange.run({ id: task.id, status });
+    // `null`: another change is already running. updateTask itself never fails.
+    if (!outcome?.ok) return;
+    onSettled(statusNotice(outcome.data, task, status, latestParams.current, user?.id ?? null));
   };
 
   // Each change is a history entry: Back undoes it.
@@ -92,6 +109,10 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
         onPage={(page) => void navigate({ search: (prev) => ({ ...prev, page }) })}
         onClear={onClear}
         onAllStatuses={() => change({ status: 'ALL' })}
+        actions={{
+          savingId: statusChange.arg?.id ?? null,
+          onStatus: (task, status) => void onStatus(task, status),
+        }}
         dealLink={(deal, children) => (
           <Link
             to="/deals/$dealId"
