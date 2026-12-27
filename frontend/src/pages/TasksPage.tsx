@@ -1,5 +1,9 @@
+import { useState } from 'react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
+import { ActionNotice } from '@/features/clients/ActionNotice';
+import { CreateTaskDialog } from '@/features/tasks/CreateTaskDialog';
+import type { TaskNotice } from '@/features/tasks/task-notice';
 import { TasksContent } from '@/features/tasks/TasksContent';
 import {
   cleared,
@@ -17,6 +21,9 @@ import { useApiResource } from '@/lib/use-api-resource';
 
 // A route API instead of importing the route: the route file imports this page.
 const route = getRouteApi('/app/tasks');
+
+const NOTICE_ID = 'tasks-notice';
+const focusNotice = () => document.getElementById(NOTICE_ID);
 
 const SCOPES: readonly { scope: TaskScope; label: string }[] = [
   { scope: 'mine', label: 'My tasks' },
@@ -39,6 +46,13 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
   const tasks = resource.data;
   const matching = tasks === null ? 0 : filterTasks(tasks, params).length;
 
+  const [notice, setNotice] = useState<(TaskNotice & { key: number }) | null>(null);
+  // A write says what happened and the list is loaded once.
+  const onSettled = (next: TaskNotice) => {
+    setNotice((previous) => ({ ...next, key: (previous?.key ?? 0) + 1 }));
+    resource.reload();
+  };
+
   // Each change is a history entry: Back undoes it.
   const change = (next: Partial<Omit<TasksPageParams, 'page'>>) =>
     void navigate({ search: (prev) => withChange(prev, next) });
@@ -47,12 +61,28 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
   return (
     <>
       <TasksToolbar params={params} onChange={change} onClear={onClear} />
-      {tasks !== null && (
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground tabular-nums">{formatCount(matching)}</span>
-          {matching !== tasks.length && ` of ${formatCount(tasks.length)}`}{' '}
-          {tasks.length === 1 ? 'task' : 'tasks'}
+          {tasks !== null && (
+            <>
+              <span className="font-medium text-foreground tabular-nums">
+                {formatCount(matching)}
+              </span>
+              {matching !== tasks.length && ` of ${formatCount(tasks.length)}`}{' '}
+              {tasks.length === 1 ? 'task' : 'tasks'}
+            </>
+          )}
         </p>
+        <CreateTaskDialog params={params} onSettled={onSettled} focusAfterSettled={focusNotice} />
+      </div>
+      {notice && (
+        <ActionNotice
+          key={notice.key}
+          id={NOTICE_ID}
+          tone={notice.tone}
+          message={notice.message}
+          onDismiss={() => setNotice(null)}
+        />
       )}
       <TasksContent
         resource={resource}
