@@ -1,9 +1,10 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { ClientStatus } from '@prisma/client';
+import { IsEmail, IsEnum, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
 
 export class UpdateClientDto {
-  // ValidateIf instead of IsOptional: the name column is required, so null must be a 400.
+  // ValidateIf instead of IsOptional: name and status are required columns, so null must be a 400.
   // email and phone are nullable columns, so null (clear the value) stays allowed for them.
   @ApiPropertyOptional({
     description: 'Required column: cannot be null',
@@ -38,4 +39,15 @@ export class UpdateClientDto {
   @Length(5, 30)
   @NoNullCharacter()
   phone?: string;
+
+  @ApiPropertyOptional({
+    enum: ClientStatus,
+    enumName: 'ClientStatus',
+    description:
+      'Any status may follow any other, LOST included. It is a label only: deals, tasks and ' +
+      'access do not depend on it. Required column: cannot be null.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsEnum(ClientStatus)
+  status?: ClientStatus;
 }

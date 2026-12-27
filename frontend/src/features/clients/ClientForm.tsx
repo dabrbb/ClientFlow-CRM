@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,6 +56,7 @@ export function ClientForm({
   submitLabel = 'Create client',
   pendingLabel = 'Creating…',
   submitDisabled = false,
+  children,
 }: {
   values: ClientFormValues;
   /** Only the errors that are to be shown (see shownErrors). */
@@ -79,6 +80,8 @@ export function ClientForm({
   pendingLabel?: string;
   /** The submit button is off while there is nothing to send (it is always off while sending). */
   submitDisabled?: boolean;
+  /** More controls after the text fields (the edit form's status). */
+  children?: ReactNode;
 }) {
   return (
     <form
@@ -129,6 +132,8 @@ export function ClientForm({
           </div>
         );
       })}
+
+      {children}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>

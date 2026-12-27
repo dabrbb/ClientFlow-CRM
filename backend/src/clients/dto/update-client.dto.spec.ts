@@ -1,4 +1,5 @@
 import { ValidationPipe } from '@nestjs/common';
+import { ClientStatus } from '@prisma/client';
 import { UpdateClientDto } from './update-client.dto';
 
 // Same options as the global pipe in main.ts.
@@ -37,6 +38,22 @@ describe('UpdateClientDto', () => {
     await expect(parse({ email: 'nope' })).rejects.toMatchObject(rejectedFor);
     await expect(parse({ phone: '1' })).rejects.toMatchObject(rejectedFor);
   });
+
+  it.each(Object.values(ClientStatus))('accepts the status %s', async (status) => {
+    await expect(parse({ status })).resolves.toEqual({ status });
+  });
+
+  it('leaves the status out when it is not sent', async () => {
+    await expect(parse({ name: 'Acme' })).resolves.toHaveProperty('status', undefined);
+  });
+
+  it.each<unknown>([null, '', 'active', 'WON', 'DONE', 1, true, [], ['ACTIVE'], {}])(
+    'rejects the status %j',
+    async (status) => {
+      await expect(parse({ status })).rejects.toMatchObject(rejectedFor);
+      await expect(parse({ name: 'Acme', status })).rejects.toMatchObject(rejectedFor);
+    },
+  );
 
   it('rejects unknown fields', async () => {
     await expect(parse({ name: 'Acme', userId: 3 })).rejects.toMatchObject(rejectedFor);

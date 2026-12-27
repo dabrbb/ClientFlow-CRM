@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ClientForm } from '@/features/clients/ClientForm';
 import {
   changedFields,
+  hasChanges,
   toUpdateBody,
   validateEditForm,
   valuesFromClient,
@@ -12,6 +13,7 @@ import {
   type ClientFormField,
   type ClientFormValues,
 } from '@/features/clients/client-form';
+import { ClientStatusField } from '@/features/clients/ClientStatusField';
 import { ConfirmDiscardDialog } from '@/features/clients/ConfirmDiscardDialog';
 import {
   firstErrorField,
@@ -21,7 +23,7 @@ import {
 import { UnsavedChangesGuard } from '@/features/clients/UnsavedChangesGuard';
 import { updateClientNotice } from '@/features/clients/update-client-notice';
 import type { ActionOutcome } from '@/lib/action-runner';
-import type { Client, UpdateClientBody } from '@/lib/api/endpoints/clients';
+import type { Client, ClientStatus, UpdateClientBody } from '@/lib/api/endpoints/clients';
 
 const IDS: Record<ClientFormField, string> = {
   name: 'edit-client-name',
@@ -52,6 +54,7 @@ export function EditClientPanel({
   onCancel: () => void;
 }) {
   const [values, setValues] = useState<ClientFormValues>(() => valuesFromClient(client));
+  const [status, setStatus] = useState<ClientStatus>(client.status);
   const [touched, setTouched] = useState<TouchedFields>({});
   const [submitted, setSubmitted] = useState(false);
   const [server, setServer] = useState<ClientFormErrors>({});
@@ -61,7 +64,7 @@ export function EditClientPanel({
   const inputs = useRef<Partial<Record<ClientFormField, HTMLInputElement | null>>>({});
 
   const changed = changedFields(client, values);
-  const dirty = changed.length > 0;
+  const dirty = hasChanges(client, values, status);
   const errors = shownErrors({ values, touched, submitted, server, only: changed });
 
   // Starts on the name, the field most often corrected.
@@ -91,7 +94,7 @@ export function EditClientPanel({
     }
 
     // `null`: another save is already running (a double click or a double Enter).
-    const outcome = await submit(toUpdateBody(client, values));
+    const outcome = await submit(toUpdateBody(client, values, status));
     if (outcome === null) return;
 
     const result = updateClientNotice(outcome);
@@ -148,7 +151,9 @@ export function EditClientPanel({
         onSubmit={() => void onSubmit()}
         onCancel={cancel}
         onDismissNotice={() => setNotice(null)}
-      />
+      >
+        <ClientStatusField value={status} disabled={pending} onChange={setStatus} />
+      </ClientForm>
       <ConfirmDiscardDialog
         open={confirmCancel}
         title="Discard your changes?"

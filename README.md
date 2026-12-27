@@ -158,7 +158,7 @@ The full, always current description of every route (request and response schema
 | GET | `/clients/archived` | Archived clients (**ADMIN** only): `page`, `limit` |
 | POST | `/clients/:id/claim` | Take a client from the pool |
 | GET | `/clients/:id` | Get one of your clients |
-| PATCH | `/clients/:id` | Update one of your clients |
+| PATCH | `/clients/:id` | Update one of your clients: contacts and `status` |
 | DELETE | `/clients/:id` | Archive a client (**ADMIN** only, 204) |
 | POST | `/clients/:id/restore` | Restore an archived client (**ADMIN** only) |
 | GET | `/clients/:id/managers` | Managers of a client |

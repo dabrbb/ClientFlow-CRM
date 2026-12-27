@@ -50,8 +50,8 @@ const AUDITED: AuditedDto[] = [
     dto: UpdateClientDto,
     mapper: clientUpdated,
     listed: CLIENT_FIELDS,
-    separately: [],
-    separateBodies: {},
+    separately: ['status'],
+    separateBodies: { status: 'ACTIVE' },
   },
   {
     name: 'UpdateDealDto',

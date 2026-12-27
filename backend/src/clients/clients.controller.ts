@@ -140,7 +140,7 @@ export class ClientsController {
   @ApiOperation({
     summary: 'Update a client',
     description:
-      'Send at least one field. name cannot be null; null clears email and phone. A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one.',
+      'Send at least one field. name and status cannot be null; null clears email and phone. A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one.',
   })
   @ApiOkResponse({ type: ClientResponseDto })
   @ApiErrors(400, 404)

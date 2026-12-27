@@ -1,5 +1,5 @@
 import type { components } from '@/api/types';
-import { STAGE_LABELS, TASK_STATUS_LABELS } from '@/lib/labels';
+import { CLIENT_STATUS_LABELS, STAGE_LABELS, TASK_STATUS_LABELS } from '@/lib/labels';
 
 type Activity = components['schemas']['ActivityResponseDto'];
 
@@ -32,7 +32,10 @@ export function describeActivity(activity: Activity): { who: string; what: strin
     const stage = label(STAGE_LABELS, details.stage);
     if (stage) what += ` to ${stage}`;
   } else if (activity.action === 'CHANGE_STATUS') {
-    const status = label(TASK_STATUS_LABELS, details.status);
+    const status =
+      activity.entity === 'Client'
+        ? label(CLIENT_STATUS_LABELS, details.status)
+        : label(TASK_STATUS_LABELS, details.status);
     if (status) what += ` to ${status}`;
   } else if (activity.action === 'ASSIGN' && typeof details.assigneeId === 'number') {
     what += ` to user #${details.assigneeId}`;

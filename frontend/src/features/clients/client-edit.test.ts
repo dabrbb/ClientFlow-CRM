@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   changedFields,
-  hasChanges,
-  toUpdateBody,
+  hasChanges as hasChangesWith,
+  toUpdateBody as toUpdateBodyWith,
   validateEditForm,
   valuesFromClient,
 } from '@/features/clients/client-edit';
@@ -17,6 +17,12 @@ const edit = (
   ...valuesFromClient(c),
   ...patch,
 });
+
+type Args = Parameters<typeof changedFields>;
+type TestClient = ReturnType<typeof client>;
+// The cases about the typed fields leave the status as it is.
+const hasChanges = (c: TestClient, values: Args[1]) => hasChangesWith(c, values, c.status);
+const toUpdateBody = (c: TestClient, values: Args[1]) => toUpdateBodyWith(c, values, c.status);
 
 describe('valuesFromClient', () => {
   it('fills the form from the client', () => {
@@ -100,7 +106,7 @@ describe('toUpdateBody: only what changed', () => {
     expect(JSON.stringify(toUpdateBody(full, edit(full, { name: 'X Y' })))).toBe('{"name":"X Y"}');
   });
 
-  it('never sends the status or any other key', () => {
+  it('never sends an unchanged status or any other key', () => {
     const body = toUpdateBody(
       client({ status: 'LOST' }),
       edit(client({ status: 'LOST' }), { name: 'Other' }),
@@ -113,6 +119,27 @@ describe('toUpdateBody: only what changed', () => {
     const copy = { ...values };
     toUpdateBody(full, values);
     expect(values).toEqual(copy);
+  });
+});
+
+describe('the status', () => {
+  const lead = client({ status: 'LEAD', email: null });
+
+  it('is a change on its own, and is sent alone', () => {
+    expect(hasChangesWith(lead, valuesFromClient(lead), 'ACTIVE')).toBe(true);
+    expect(toUpdateBodyWith(lead, valuesFromClient(lead), 'ACTIVE')).toEqual({ status: 'ACTIVE' });
+  });
+
+  it('chosen and put back is no change', () => {
+    expect(hasChangesWith(lead, valuesFromClient(lead), 'LEAD')).toBe(false);
+    expect(toUpdateBodyWith(lead, valuesFromClient(lead), 'LEAD')).toEqual({});
+  });
+
+  it('goes together with the changed fields', () => {
+    expect(toUpdateBodyWith(lead, edit(lead, { name: 'Other' }), 'LOST')).toEqual({
+      name: 'Other',
+      status: 'LOST',
+    });
   });
 });
 

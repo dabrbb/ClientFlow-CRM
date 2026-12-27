@@ -33,6 +33,16 @@ describe('describeActivity', () => {
     ).toBe('changed the status of task #5 to Done');
     expect(
       describeActivity(
+        activity({
+          action: 'CHANGE_STATUS',
+          entity: 'Client',
+          entityId: 5,
+          details: { status: 'ACTIVE' },
+        }),
+      ).what,
+    ).toBe('changed the status of client #5 to Active');
+    expect(
+      describeActivity(
         activity({ action: 'ASSIGN', entity: 'Task', entityId: 5, details: { assigneeId: 7 } }),
       ).what,
     ).toBe('assigned task #5 to user #7');

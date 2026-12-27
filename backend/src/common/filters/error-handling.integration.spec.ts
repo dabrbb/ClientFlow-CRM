@@ -317,6 +317,7 @@ describe('Error handling through the real AppModule', () => {
 
     it.each([
       ['client name', '/clients/5', { name: null }],
+      ['client status', '/clients/5', { status: null }],
       ['deal title', '/deals/5', { title: null }],
       ['deal stage', '/deals/5', { stage: null }],
       ['task title', '/tasks/5', { title: null }],

@@ -13,7 +13,7 @@ import { useApiAction } from '@/lib/use-api-action';
 
 // A client's card with an Edit button. The same for an admin and a manager: the API decides who
 // may change which client (an assigned manager or an admin; anyone else gets 404), and its answer
-// is shown if the change is refused. Status is shown but never edited here.
+// is shown if the change is refused.
 export function EditableClientCard({
   client,
   onSaved,
