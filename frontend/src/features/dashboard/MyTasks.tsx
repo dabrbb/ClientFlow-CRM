@@ -1,3 +1,5 @@
+import { Link } from '@tanstack/react-router';
+import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/features/dashboard/SectionCard';
 import { pickUpcomingTasks } from '@/features/dashboard/compute';
 import { isOverdue } from '@/features/tasks/task-rules';
@@ -13,6 +15,13 @@ export function MyTasks({ refreshKey }: { refreshKey: number }) {
     <SectionCard
       title="My tasks"
       description="Your open tasks, soonest due first."
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link to="/tasks" aria-label="View all my tasks">
+            View all
+          </Link>
+        </Button>
+      }
       resource={resource}
       isEmpty={(tasks) => pickUpcomingTasks(tasks, RECENT_LIMIT).openCount === 0}
       empty="You have no open tasks."
@@ -34,7 +43,18 @@ export function MyTasks({ refreshKey }: { refreshKey: number }) {
                     {isOverdue(task, now) && (
                       <span className="font-medium text-destructive">Overdue</span>
                     )}
-                    {task.deal && <span className="truncate">Deal: {task.deal.title}</span>}
+                    {task.deal && (
+                      <span className="truncate">
+                        Deal:{' '}
+                        <Link
+                          to="/deals/$dealId"
+                          params={{ dealId: String(task.deal.id) }}
+                          className="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          {task.deal.title}
+                        </Link>
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}

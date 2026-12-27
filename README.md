@@ -2,7 +2,7 @@
 
 A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log. The API is documented with Swagger/OpenAPI and reports every error in one format.
 
-> **Status.** All 15 stages of the plan are done: the backend is complete, documented, covered by tests and runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data. End-to-end tests against a real database and CI are postponed to separate tasks; see the [roadmap](#roadmap).
+> **Status.** All 15 stages of the plan are done: the backend is complete, documented, covered by tests and runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data. The web app is part of it too, and GitHub Actions checks every pull request. End-to-end tests against a real database are postponed to a separate task; see the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -12,7 +12,7 @@ A REST API for a small-team CRM: clients, sales deals, tasks and notes, with JWT
 - **class-validator** / **class-transformer** for request validation
 - **Swagger / OpenAPI** (`@nestjs/swagger`) for the API documentation
 - **Jest** and **supertest** for tests, **ESLint** and **Prettier**
-- **Docker** and **Docker Compose**: PostgreSQL, one-shot migrations and the API with one command
+- **Docker** and **Docker Compose**: PostgreSQL, one-shot migrations, the API and the web app with one command
 
 ## What works today
 
@@ -188,7 +188,7 @@ There are two ways to run the project: with **Docker Compose** (the easiest: you
 
 **Requirements**
 - Docker with Compose v2 (the `docker compose` command). Docker Desktop includes it on Windows and macOS. The setup was run and checked with Docker 29.7 and Compose 5.3 (Docker Desktop) on Windows 11 only; Linux and macOS are not verified.
-- Free host ports: **3000** for the API (configurable) and **5433** for PostgreSQL.
+- Free host ports: **8080** for the web app, **3000** for the API (both configurable) and **5433** for PostgreSQL.
 - Node.js is **not** needed on the host: the images are built inside Docker.
 
 **1. Create the `.env` file.** Compose reads it from the repository root. The template has placeholders, not real secrets:
@@ -205,8 +205,9 @@ Open `.env` and replace **every** placeholder:
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | yes | none | At least 16 characters each. Use long random strings, and two different ones |
 | `JWT_ACCESS_EXPIRES`, `JWT_REFRESH_EXPIRES` | no | `15m`, `7d` | Token lifetimes: a number plus a unit |
 | `NODE_ENV` | no | `production` | `production` turns the Swagger docs off. Set `development` to try the API in the browser (see [Swagger](#swagger)) |
+| `WEB_PORT` | no | `8080` | Host port of the web app |
 | `API_PORT` | no | `3000` | Host port of the API (the container always listens on 3000) |
-| `CORS_ORIGIN` | no | empty (CORS off) | Origin(s) of a browser app allowed to call the API, for example `http://localhost:5173`. Exact origins only, comma-separated, no `*`, no path. An invalid value stops the API at startup |
+| `CORS_ORIGIN` | no | empty (CORS off) | Origin(s) of a browser app allowed to call the API, for example `http://localhost:5173`. Exact origins only, comma-separated, no `*`, no path. An invalid value stops the API at startup. The web app in Docker does not need it, the Vite dev server does |
 
 `.env` is git-ignored: never commit it. The values for the database URL are assembled by Compose from the `POSTGRES_*` variables, so there is no `DATABASE_URL` to set here.
 
@@ -214,16 +215,17 @@ Open `.env` and replace **every** placeholder:
 
 ```bash
 docker compose up --build -d
-docker compose ps -a              # db: healthy, migrate: Exited (0), api: healthy
+docker compose ps -a              # db: healthy, migrate: Exited (0), api and web: healthy
 ```
 
-The first build takes a few minutes. When `api` is `healthy`, the API answers on `http://localhost:3000/` with `{"name":"ClientFlow CRM API","status":"ok","version":"1.0.0"}`. (In PowerShell `curl` is an alias of another command: use a browser or `curl.exe`.)
+The first build takes a few minutes. Then the web app is at **http://localhost:8080** (sign in with the admin from step 3). When `api` is `healthy`, the API answers on `http://localhost:3000/` with `{"name":"ClientFlow CRM API","status":"ok","version":"1.0.0"}`. (In PowerShell `curl` is an alias of another command: use a browser or `curl.exe`.)
 
-**How the three containers work together**
+**How the containers work together**
 
 - **`db`** is PostgreSQL 17. Its data lives in a named volume (see [Data and the volume](#data-and-the-volume)). Its health check is `pg_isready`.
 - **`migrate`** is a one-shot container: it runs `prisma migrate deploy` (applies only the pending migrations, never resets the database) and exits. `Exited (0)` is the normal, successful state. It runs again on every `docker compose up`, which does nothing when no migration is pending.
 - **`api`** is the production build of the application. It starts only after `db` is healthy **and** `migrate` has finished successfully. Its health check calls `GET /`. No secret is baked into an image: everything comes from `.env` at start.
+- **`web`** is nginx with the built frontend. It starts after `api` is healthy, serves the pages and passes `/api/...` on to `api`, so the browser needs only one address.
 - `docker compose stop` shuts the API down gracefully (it closes the database connections before exiting).
 
 **3. Create the first admin.** There is no API to make someone an admin, so the seed creates the first one. Set the admin's e-mail and password in your shell (they are **not** read from `.env`) and run the seed in a one-off container:
@@ -260,6 +262,7 @@ In production mode both answer **404**. The `.env.example` template sets `NODE_E
 
 | Service | Host | Container | Notes |
 |---|---|---|---|
+| Web app | `WEB_PORT` (default `8080`) | `8080` | If 8080 is taken, set `WEB_PORT=8081` in `.env` and run `docker compose up -d` |
 | API | `API_PORT` (default `3000`) | `3000` | If 3000 is taken, set `API_PORT=3100` in `.env` and run `docker compose up -d` |
 | PostgreSQL | `5433` | `5432` | Fixed in `docker-compose.yml`. From the host connect to `localhost:5433`; between containers the API uses `db:5432` |
 
@@ -324,7 +327,7 @@ The environment variables, all commands and the project notes are in [backend/RE
 
 ### Frontend (work in progress)
 
-A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. So far it has an app shell (sidebar, topbar, routing), sign-in with token refresh and role-based menus, a Dashboard with real data, a Clients list (search, status filter, sorting and pagination kept in the URL) whose rows open a client's page, and the client pool at `/clients/pool` (the free clients, with contact details hidden on purpose, paged with `page` and `limit`) where a manager or an admin can take a client with the Claim button and an admin can create a new client (New client). A client's page (`/clients/:clientId`) shows and edits the name, email and phone, and lists its managers: any assigned manager or an admin can add a colleague or remove a manager. It also shows the client's deals, where **New deal** creates one for that client. An admin can also archive a client from its page (with a confirmation) and, in the admin-only Archived tab (`/clients/archived`), restore it; archiving only hides the client, its managers, deals, tasks and notes are kept and come back with a restore. A manager sees none of the archive controls. The Deals page (`/deals`) lists the deals the user may see: search by title, filters by stage and client, sorting and paging, all kept in the URL. Its **New deal** button creates a deal on one of the user's clients (title, client, an open stage, optional value and expected close date); a deal's card (`/deals/:dealId`) shows it and has **Edit** for the title, value and close date (also on a closed deal) and a separate **Change stage** action (Won and Lost ask for a confirmation and are final, as in the API: a deal cannot leave them). A write that fails in an unknown way (network, timeout, 5xx) is never repeated automatically: the deal (after a creation, the list) is read again once and the screen says what it found. Under the deal's card are its tasks, which can be created and changed right there, and its notes: anyone who sees the deal can add one, and the author or an admin can edit or delete it. The Tasks page (`/tasks`) lists the user's own tasks or all they may see, open ones first, with overdue ones marked. A task can be created there, moved to another status from its row, edited and handed over to another manager; the forms offer only the people the API would accept. For an admin there are two read-only pages: Activity (`/activity`), the audit log with filters by person, action, record and day, and Users (`/users`). A deal cannot be deleted (the API has no such route). It runs on http://localhost:5173, so the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md). The frontend is not part of Docker Compose yet.
+A React + Vite + Tailwind + shadcn/ui client lives in `frontend/`. So far it has an app shell (sidebar, topbar, routing), sign-in with token refresh and role-based menus, a Dashboard with real data, a Clients list (search, status filter, sorting and pagination kept in the URL) whose rows open a client's page, and the client pool at `/clients/pool` (the free clients, with contact details hidden on purpose, paged with `page` and `limit`) where a manager or an admin can take a client with the Claim button and an admin can create a new client (New client). A client's page (`/clients/:clientId`) shows and edits the name, email and phone, and lists its managers: any assigned manager or an admin can add a colleague or remove a manager. It also shows the client's deals, where **New deal** creates one for that client. An admin can also archive a client from its page (with a confirmation) and, in the admin-only Archived tab (`/clients/archived`), restore it; archiving only hides the client, its managers, deals, tasks and notes are kept and come back with a restore. A manager sees none of the archive controls. The Deals page (`/deals`) lists the deals the user may see: search by title, filters by stage and client, sorting and paging, all kept in the URL. Its **New deal** button creates a deal on one of the user's clients (title, client, an open stage, optional value and expected close date); a deal's card (`/deals/:dealId`) shows it and has **Edit** for the title, value and close date (also on a closed deal) and a separate **Change stage** action (Won and Lost ask for a confirmation and are final, as in the API: a deal cannot leave them). A write that fails in an unknown way (network, timeout, 5xx) is never repeated automatically: the deal (after a creation, the list) is read again once and the screen says what it found. Under the deal's card are its tasks, which can be created and changed right there, and its notes: anyone who sees the deal can add one, and the author or an admin can edit or delete it. The Tasks page (`/tasks`) lists the user's own tasks or all they may see, open ones first, with overdue ones marked. A task can be created there, moved to another status from its row, edited and handed over to another manager; the forms offer only the people the API would accept. For an admin there are two read-only pages: Activity (`/activity`), the audit log with filters by person, action, record and day, and Users (`/users`). A deal cannot be deleted (the API has no such route). With Docker Compose it is at http://localhost:8080. For development `npm run dev` serves it on http://localhost:5173, and then the API must be started with `CORS_ORIGIN=http://localhost:5173` (see `.env.example`). Setup, scripts and configuration are in [frontend/README.md](frontend/README.md).
 
 ## Roadmap
 
@@ -357,7 +360,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan**
 - [ ] Public demo deployment
-- [ ] Web frontend (done: scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users; Dashboard links to deals and tasks and a Docker image are not)
+- [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 
 ## Author
 

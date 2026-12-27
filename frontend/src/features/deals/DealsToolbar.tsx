@@ -7,16 +7,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { dealStageValues } from '@/api/schema';
 import { PAGE_SIZES, type PageSize } from '@/features/clients/clients-query';
 import {
   SORT_CHOICES,
   sortChoiceKey,
+  STAGE_FILTERS,
   type ClientOption,
   type DealsPageParams,
   type SortChoice,
+  type StageFilter,
 } from '@/features/deals/deals-query';
-import type { DealStage } from '@/lib/api/endpoints/deals';
 import { STAGE_LABELS } from '@/lib/labels';
 
 const ALL = 'ALL';
@@ -28,7 +28,7 @@ export interface DealsToolbarProps {
   /** Anything to clear: a search, a filter, or a page size other than the default. */
   canClear: boolean;
   onSearch: (value: string) => void;
-  onStage: (stage: DealStage | undefined) => void;
+  onStage: (stage: StageFilter | undefined) => void;
   onClient: (client: number | undefined) => void;
   onSort: (choice: Pick<SortChoice, 'sort' | 'order'>) => void;
   onLimit: (limit: PageSize) => void;
@@ -57,16 +57,16 @@ export function DealsToolbar({
 
       <Select
         value={params.stage ?? ALL}
-        onValueChange={(value) => onStage(value === ALL ? undefined : (value as DealStage))}
+        onValueChange={(value) => onStage(value === ALL ? undefined : (value as StageFilter))}
       >
         <SelectTrigger aria-label="Filter by stage" className="w-40">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>All stages</SelectItem>
-          {dealStageValues.map((stage) => (
+          {STAGE_FILTERS.map((stage) => (
             <SelectItem key={stage} value={stage}>
-              {STAGE_LABELS[stage]}
+              {stage === 'OPEN' ? 'Open deals' : STAGE_LABELS[stage]}
             </SelectItem>
           ))}
         </SelectContent>

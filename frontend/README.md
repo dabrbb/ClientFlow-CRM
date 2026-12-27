@@ -3,7 +3,7 @@
 The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
 managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
-between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14), the Tasks list (F15), working with tasks (F16), the tasks of a deal (F17), and the admin pages Activity (F18) and Users (F19).
+between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14), the Tasks list (F15), working with tasks (F16), the tasks of a deal (F17), the admin pages Activity (F18) and Users (F19), links from the Dashboard (F20) and the Docker image (F21).
 
 ## Stack
 
@@ -37,6 +37,17 @@ npm run dev              # http://localhost:5173
 The dev server **must** run on port 5173: that is the only origin the API allows, so Vite is set
 to fail (`strictPort`) instead of silently moving to another port. Vite 8 also refuses a second dev
 server for the same project (it prints the PID of the running one).
+
+### Run in Docker
+
+`docker compose up --build` in the repository root starts the whole project; the app is at http://localhost:8080
+(`WEB_PORT`). No Node.js, `frontend/.env` or `CORS_ORIGIN` is needed for it.
+
+- `Dockerfile` builds the app with Node, then puts only `dist/` into an nginx image that runs as a normal user.
+- `nginx.conf` answers unknown paths with `index.html` (so `/deals/5` opens directly) and passes `/api/...` on to the
+  API container without the `/api` part. The browser talks to one address, so the API's port and CORS do not matter.
+- The image is built with `VITE_API_URL=/api`. Swagger stays on the API's own port (`http://localhost:3000/api/docs`).
+- It serves plain HTTP and sets no security headers yet: do not put it on the internet as it is.
 
 ## Pages and layout
 
@@ -115,6 +126,10 @@ meanwhile) and each failed section has its own "Try again". There is no polling.
 | Recent clients  | `GET /clients?limit=5&sort=createdAt&order=desc` |                                                                        |
 | Client pool     | `GET /clients/pool?limit=1`                      | only `meta.total` is used                                              |
 | Recent activity | `GET /activity?limit=5`                          | **admins only; never requested for a manager** (the API answers 403)   |
+
+**Links.** Each KPI card opens its list: Clients, open deals (`/deals?stage=OPEN`), won or lost deals, my tasks. A stage opens
+its deals, a recent client its card, the deal of a task that deal, and My tasks and Recent activity have "View all".
+There is no "due today" filter, so "Tasks today" opens all my open tasks, soonest due first.
 
 Limits worth knowing:
 
@@ -387,15 +402,15 @@ can be opened (see "Deal card" below) and created from the **New deal** button a
 deal"); it is edited and moved between stages on its card ("Editing a deal", "Changing the stage"). A deal is never
 deleted: the API has no delete route for deals.
 
-| Part      | What it does                                                                                                                                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Table     | Title, Client (a link to `/clients/:id`), Stage (a coloured `StageBadge`: New, Qualification, Negotiation, Won, Lost), Value, Close date and Created.                                                             |
-| Search    | By the deal's title only (not the client's name), ignoring case and surrounding spaces; sent after a 300 ms pause or on Enter.                                                                                    |
-| Filters   | By stage and by client. The client list is built from the loaded deals (A to Z); a client id in the URL that has no deal is kept as "Client #N" so the filter never points at nothing.                            |
-| Sort      | Click Title, Value, Close date or Created, or use the "Sort deals" select (the only way on a narrow screen). A missing value (no amount, no close date) is always last.                                           |
-| Pages     | 10, 25 or 50 per page, with the same pagination bar as Clients.                                                                                                                                                   |
-| URL state | `page`, `limit`, `search`, `stage`, `client`, `sort`, `order`. Defaults (page 1, 10 per page, newest first) are left out, junk in the URL is repaired, a page past the end offers "Go to the last page".          |
-| States    | A named skeleton while loading; an error with "Try again"; "There are no deals yet." (admin) or "There are no deals on your clients yet." (manager); "No deals match your search or filters." with Clear filters. |
+| Part      | What it does                                                                                                                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table     | Title, Client (a link to `/clients/:id`), Stage (a coloured `StageBadge`: New, Qualification, Negotiation, Won, Lost), Value, Close date and Created.                                                                                        |
+| Search    | By the deal's title only (not the client's name), ignoring case and surrounding spaces; sent after a 300 ms pause or on Enter.                                                                                                               |
+| Filters   | By stage (or "Open deals": New, Qualification and Negotiation) and by client. The client list is built from the loaded deals (A to Z); a client id in the URL that has no deal is kept as "Client #N" so the filter never points at nothing. |
+| Sort      | Click Title, Value, Close date or Created, or use the "Sort deals" select (the only way on a narrow screen). A missing value (no amount, no close date) is always last.                                                                      |
+| Pages     | 10, 25 or 50 per page, with the same pagination bar as Clients.                                                                                                                                                                              |
+| URL state | `page`, `limit`, `search`, `stage`, `client`, `sort`, `order`. Defaults (page 1, 10 per page, newest first) are left out, junk in the URL is repaired, a page past the end offers "Go to the last page".                                     |
+| States    | A named skeleton while loading; an error with "Try again"; "There are no deals yet." (admin) or "There are no deals on your clients yet." (manager); "No deals match your search or filters." with Clear filters.                            |
 
 - **One request, the rest in the browser.** `GET /deals` has no paging, search, filter or sort, so the page
   loads everything once (`dealsApi.list`) and applies the URL state itself (`features/deals/deals-query.ts`:
@@ -668,7 +683,7 @@ src/
   lib/format.ts, lib/labels.ts   shared number/date formatting and enum labels
   lib/use-api-resource.ts        the loading hook used by every screen that reads
   lib/use-api-action.ts          the writing hook (one request at a time, no retry, no cache), used by Claim, New client, Edit client, Add/Remove manager, Archive, Restore, and for deals New deal, Edit deal and Change stage
-  lib/env.ts                     reads and checks VITE_API_URL
+  lib/env.ts                     reads and checks VITE_API_URL (a URL, or a path such as /api)
   lib/utils.ts                   cn() helper (generated by shadcn)
 ```
 
@@ -687,8 +702,6 @@ it. The import alias `@` points to `src` (configured in `vite.config.ts` and `ts
 - shadcn's `SidebarProvider` writes the `sidebar_state` cookie but never reads it back, so
   `AppLayout` reads it for the initial state. It also needs a `TooltipProvider` around it.
 - A production host must serve `index.html` for unknown paths (a single-page-app fallback), or a
-  refresh on `/clients` returns the server's 404. `vite` and `vite preview` already do this; the
-  Docker setup will have to.
+  refresh on `/clients` returns the server's 404. `vite`, `vite preview` and `nginx.conf` do this.
 - There is no favicon yet, so browsers log a `favicon.ico` 404.
-- There is no Docker setup for the frontend yet.
 - Checks before a commit: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` and `npm run build` (all from `frontend/`).

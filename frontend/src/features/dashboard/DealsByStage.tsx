@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { SectionCard } from '@/features/dashboard/SectionCard';
 import { countByStage, openDealsValue, stageShares } from '@/features/dashboard/compute';
 import { formatAmount, formatCount } from '@/lib/format';
@@ -57,7 +58,15 @@ export function DealsByStage({ refreshKey }: { refreshKey: number }) {
                     className={cn('size-2.5 shrink-0 rounded-full', STAGE_COLORS[stat.stage])}
                     aria-hidden="true"
                   />
-                  <span className="min-w-0 flex-1 truncate">{STAGE_LABELS[stat.stage]}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <Link
+                      to="/deals"
+                      search={{ stage: stat.stage }}
+                      className="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      {STAGE_LABELS[stat.stage]}
+                    </Link>
+                  </span>
                   <span className="font-medium tabular-nums">{formatCount(stat.count)}</span>
                   <span className="w-28 text-right text-muted-foreground tabular-nums">
                     {formatAmount(stat.value)}

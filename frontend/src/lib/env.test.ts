@@ -12,6 +12,13 @@ describe('readApiUrl', () => {
     expect(() => readApiUrl(value)).toThrow(/VITE_API_URL is not set/);
   });
 
+  it('accepts a path on the same address, but not one that names another host', () => {
+    expect(readApiUrl('/api')).toBe('/api');
+    expect(readApiUrl(' /api/ ')).toBe('/api');
+    expect(() => readApiUrl('//evil.com')).toThrow();
+    expect(() => readApiUrl('/')).toThrow();
+  });
+
   it('rejects text that is not a URL', () => {
     expect(() => readApiUrl('not a url')).toThrow();
   });

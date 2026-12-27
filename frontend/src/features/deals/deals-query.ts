@@ -14,13 +14,18 @@ export type DealOrder = 'asc' | 'desc';
 
 export const DEAL_SORTS: readonly DealSort[] = ['title', 'value', 'expectedCloseDate', 'createdAt'];
 
+// The stages a deal can still move from. OPEN in the stage filter means any of them.
+export const OPEN_STAGES: readonly DealStage[] = ['NEW', 'QUALIFICATION', 'NEGOTIATION'];
+export type StageFilter = DealStage | 'OPEN';
+export const STAGE_FILTERS: readonly StageFilter[] = ['OPEN', ...dealStageValues];
+
 // The state of the Deals page, as it lives in the URL. The API returns every deal in one answer, so
 // all of it (search, filters, sort, page) is applied here, in the browser.
 export interface DealsPageParams {
   page: number;
   limit: PageSize;
   search: string;
-  stage: DealStage | undefined;
+  stage: StageFilter | undefined;
   /** The id of a client; only deals of that client are listed. */
   client: number | undefined;
   sort: DealSort;
@@ -45,7 +50,7 @@ export function validateDealsSearch(search: Record<string, unknown>): DealsPageP
     page: pageFromUrl(search.page),
     limit: limitFromUrl(search.limit),
     search: toText(search.search),
-    stage: oneOf(search.stage, dealStageValues),
+    stage: oneOf(search.stage, STAGE_FILTERS),
     client: client !== undefined && client >= 1 ? client : undefined,
     sort: oneOf(search.sort, DEAL_SORTS) ?? DEALS_PAGE_DEFAULTS.sort,
     order: oneOf(search.order, ['asc', 'desc'] as const) ?? DEALS_PAGE_DEFAULTS.order,
@@ -63,7 +68,7 @@ export const withSearch = (prev: DealsPageParams, search: string): DealsPagePara
 
 export const withStage = (
   prev: DealsPageParams,
-  stage: DealStage | undefined,
+  stage: StageFilter | undefined,
 ): DealsPageParams => ({
   ...prev,
   stage,
@@ -200,7 +205,8 @@ export function filterDeals(
   const needle = search.trim().toLocaleLowerCase();
   return deals.filter(
     (deal) =>
-      (stage === undefined || deal.stage === stage) &&
+      (stage === undefined ||
+        (stage === 'OPEN' ? OPEN_STAGES.includes(deal.stage) : deal.stage === stage)) &&
       (client === undefined || deal.client.id === client) &&
       (needle === '' || deal.title.toLocaleLowerCase().includes(needle)),
   );

@@ -1,3 +1,5 @@
+import { Link } from '@tanstack/react-router';
+import { Button } from '@/components/ui/button';
 import { describeActivity } from '@/features/activity/describe-activity';
 import { SectionCard } from '@/features/dashboard/SectionCard';
 import { formatDateTime } from '@/lib/format';
@@ -13,6 +15,13 @@ export function RecentActivity({ refreshKey }: { refreshKey: number }) {
     <SectionCard
       title="Recent activity"
       description="The latest changes made by anyone, newest first."
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link to="/activity" aria-label="View all activity">
+            View all
+          </Link>
+        </Button>
+      }
       resource={resource}
       isEmpty={(page) => page.data.length === 0}
       empty="Nothing has been logged yet."

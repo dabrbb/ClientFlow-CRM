@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { SectionCard } from '@/features/dashboard/SectionCard';
 import { formatCount, formatDate } from '@/lib/format';
 import { CLIENT_STATUS_LABELS } from '@/lib/labels';
@@ -20,7 +21,13 @@ export function RecentClients({ isAdmin, refreshKey }: { isAdmin: boolean; refre
           <ul className="grid gap-3">
             {page.data.map((client) => (
               <li key={client.id} className="flex items-center gap-3 text-sm">
-                <span className="min-w-0 flex-1 truncate font-medium">{client.name}</span>
+                <Link
+                  to="/clients/$clientId"
+                  params={{ clientId: String(client.id) }}
+                  className="min-w-0 flex-1 truncate rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {client.name}
+                </Link>
                 <span className="text-xs text-muted-foreground">
                   {CLIENT_STATUS_LABELS[client.status]}
                 </span>
