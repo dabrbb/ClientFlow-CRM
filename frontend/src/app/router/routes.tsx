@@ -41,6 +41,11 @@ import { DealsPage } from '@/pages/DealsPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { TasksPage } from '@/pages/TasksPage';
+import {
+  TASKS_PAGE_DEFAULTS,
+  validateTasksSearch,
+  type TasksPageParams,
+} from '@/features/tasks/tasks-query';
 import { UsersPage } from '@/pages/UsersPage';
 
 // Code-based route tree (no file generation). Section paths must stay in sync with NAV_ITEMS in
@@ -168,6 +173,10 @@ const dealDetailsRoute = createRoute({
 const tasksRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'tasks',
+  // The page state lives in the URL, like on /deals; defaults are left out of links.
+  validateSearch: (search: Partial<Record<keyof TasksPageParams, unknown>> & SearchSchemaInput) =>
+    validateTasksSearch(search),
+  search: { middlewares: [stripSearchParams(TASKS_PAGE_DEFAULTS)] },
   component: TasksPage,
 });
 const activityRoute = createRoute({

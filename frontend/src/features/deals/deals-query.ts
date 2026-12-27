@@ -144,10 +144,11 @@ export const sortChoiceKey = (choice: Pick<SortChoice, 'sort' | 'order'>): strin
 // A missing value (no amount, no close date) goes last in either direction: it is not "the smallest".
 // Titles compare as text (case-insensitive, "Deal 2" before "Deal 10"); the rest compares as it is,
 // which is right for numbers and for YYYY-MM-DD / ISO timestamps.
-function compareValues(
+// Shared with the Tasks page.
+export function compareValues(
   a: number | string | null,
   b: number | string | null,
-  order: DealOrder,
+  order: 'asc' | 'desc',
   asText: boolean,
 ) {
   if (a === null && b === null) return 0;
