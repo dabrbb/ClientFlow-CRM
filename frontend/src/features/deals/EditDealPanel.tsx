@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDiscardDialog } from '@/features/clients/ConfirmDiscardDialog';
-import { UnsavedChangesGuard } from '@/features/clients/UnsavedChangesGuard';
 import { EditDealForm } from '@/features/deals/EditDealForm';
 import {
   changedFields,
@@ -39,6 +38,7 @@ export function EditDealPanel({
   recheck,
   onSaved,
   onCancel,
+  onDirtyChange,
 }: {
   /** The deal as the page knows it now; it changes when the deal has been read again. */
   deal: Deal;
@@ -49,6 +49,8 @@ export function EditDealPanel({
   onSaved: (deal: Deal) => void;
   /** Leave edit mode (the panel has already asked about unsaved changes). */
   onCancel: () => void;
+  /** Whether leaving the page would lose typed changes; the page asks before that. */
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [values, setValues] = useState<DealFormValues>(() => valuesFromDeal(deal));
   const [touched, setTouched] = useState<TouchedFields>({});
@@ -64,6 +66,11 @@ export function EditDealPanel({
   const dirty = changed.length > 0;
   const busy = pending || checking;
   const errors = shownEditErrors({ deal, values, touched, submitted, server });
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   // Starts on the title, the field most often corrected.
   useEffect(() => {
@@ -128,10 +135,6 @@ export function EditDealPanel({
 
   return (
     <>
-      <UnsavedChangesGuard
-        when={dirty}
-        description="You have unsaved changes to this deal. If you leave now, they will be lost."
-      />
       <EditDealForm
         values={values}
         errors={errors}

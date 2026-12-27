@@ -18,11 +18,14 @@ import { useApiAction } from '@/lib/use-api-action';
 export function EditableDealCard({
   deal,
   onBaseline,
+  onDirtyChange,
   clientLink,
 }: {
   deal: Deal;
   /** The deal as the API returned it (after a save, or after a re-read); the page shows it from then on. */
   onBaseline: (deal: Deal) => void;
+  /** Whether the edit form holds changes that leaving the page would lose. */
+  onDirtyChange: (dirty: boolean) => void;
   clientLink?: (client: Deal['client'], children: ReactNode) => ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
@@ -81,6 +84,7 @@ export function EditableDealCard({
               onBaseline(next);
             }}
             onCancel={leaveEditing}
+            onDirtyChange={onDirtyChange}
           />
         </CardContent>
       </Card>

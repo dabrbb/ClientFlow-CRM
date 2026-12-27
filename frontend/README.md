@@ -3,7 +3,7 @@
 The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
 managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
-between stages). Notes, Tasks, Activity and Users are not in the interface yet: Tasks, Activity and Users are "Coming soon" placeholders.
+between stages) and the notes of a deal (F13). Tasks, Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
 
 ## Stack
 
@@ -424,7 +424,23 @@ Known limits: the table scales to a few thousand deals (everything is loaded and
   card stays while a reload runs.
 - **Actions.** Next to the title the card has **Edit** and **Change stage** (or, for a deal in a final stage, a short
   note instead of the second button). They are the same for an admin and a manager; the API decides who may change
-  which deal and answers 404 for any deal the caller cannot see. Notes and tasks on the card are not built yet.
+  which deal and answers 404 for any deal the caller cannot see. Under the card are the deal's notes ("Notes of a deal"); its tasks are not built yet.
+
+### Notes of a deal
+
+The **Notes** section under the deal card (`NotesSection`) loads on its own once the deal has loaded
+(`GET /deals/:id/notes`, all notes, newest first), so a failure here never touches the card. It works the
+same for an open and a closed deal.
+
+- **A note** shows its author ("(You)" on your own), the date, "edited …" when it was changed later, and the
+  text with its line breaks. The text is always rendered as plain text, never as HTML. The author's email is in
+  the response but is not shown.
+- **Add note.** 1 to 5000 characters after trimming (a counter appears from 4500). After a 201 the field is
+  cleared and the list is loaded once. After an unknown outcome (network, timeout, 5xx) the text is **kept**, the
+  list is loaded once and a warning asks to check it first: a second add would make a second note, so the request
+  is never repeated by itself.
+- **Leaving with unsaved text** asks once for the whole page, whether it is the note, the deal form or both
+  (`DealDetailsPage` owns the only `UnsavedChangesGuard`; the forms report through `onDirtyChange`).
 
 ### Creating a deal
 
@@ -562,6 +578,7 @@ src/
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
   features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
+  features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard and NoteForm (stateless), note-form (text rules), note-notice (the words after a write)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
   pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Login) and placeholders for the other sections
   hooks/use-mobile.ts            breakpoint hook used by the sidebar

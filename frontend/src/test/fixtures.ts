@@ -19,6 +19,20 @@ export function deal(
   };
 }
 
+export function note(
+  overrides: Partial<Schemas['NoteResponseDto']> = {},
+): Schemas['NoteResponseDto'] {
+  return {
+    id: 1,
+    content: 'Called the client',
+    dealId: 1,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    author: { id: 1, name: 'Ann', email: 'ann@example.com', role: 'MANAGER' },
+    ...overrides,
+  };
+}
+
 export function task(
   overrides: Partial<Schemas['TaskResponseDto']> = {},
 ): Schemas['TaskResponseDto'] {

@@ -1,10 +1,12 @@
 import { ArrowLeft } from 'lucide-react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
+import { UnsavedChangesGuard } from '@/features/clients/UnsavedChangesGuard';
 import { parseDealId } from '@/features/deals/deal-id';
 import { DealDetailsContent, DealNotFound } from '@/features/deals/DealDetailsContent';
 import { EditableDealCard } from '@/features/deals/EditableDealCard';
 import type { DealsPageParams } from '@/features/deals/deals-query';
+import { NotesSection } from '@/features/notes/NotesSection';
 import { dealsApi, type Deal } from '@/lib/api/endpoints/deals';
 import { useApiResource } from '@/lib/use-api-resource';
 
@@ -26,12 +28,26 @@ function BackLink({ list }: { list: DealsPageParams }) {
   );
 }
 
+// One question for everything unsaved on the page: with a guard of its own in each form, leaving
+// would ask twice.
+function unsavedText(deal: boolean, note: boolean): string {
+  const what =
+    deal && note
+      ? 'unsaved changes to this deal and an unsaved note'
+      : note
+        ? 'an unsaved note'
+        : 'unsaved changes to this deal';
+  return `You have ${what}. If you leave now, ${note && !deal ? 'it' : 'they'} will be lost.`;
+}
+
 function DealDetailsLoader({ id, list }: { id: number; list: DealsPageParams }) {
   const resource = useApiResource((signal) => dealsApi.get(id, signal), id);
   // The deal as the API last returned it (a save, or the read after an unknown outcome): shown
   // instead of the first load, with no second request. The loader is keyed by id, so it never
   // carries over to another deal.
   const [baseline, setBaseline] = useState<Deal | null>(null);
+  const [dealDirty, setDealDirty] = useState(false);
+  const [noteDirty, setNoteDirty] = useState(false);
   const shown = { ...resource, data: baseline ?? resource.data };
   const clientLink = (client: Deal['client'], children: ReactNode) => (
     <Link
@@ -43,14 +59,28 @@ function DealDetailsLoader({ id, list }: { id: number; list: DealsPageParams }) 
     </Link>
   );
   return (
-    <DealDetailsContent
-      resource={shown}
-      back={<BackLink list={list} />}
-      clientLink={clientLink}
-      renderCard={(deal) => (
-        <EditableDealCard deal={deal} onBaseline={setBaseline} clientLink={clientLink} />
-      )}
-    />
+    <>
+      <UnsavedChangesGuard
+        when={dealDirty || noteDirty}
+        description={unsavedText(dealDirty, noteDirty)}
+      />
+      <DealDetailsContent
+        resource={shown}
+        back={<BackLink list={list} />}
+        clientLink={clientLink}
+        renderCard={(deal) => (
+          <div className="grid gap-4">
+            <EditableDealCard
+              deal={deal}
+              onBaseline={setBaseline}
+              onDirtyChange={setDealDirty}
+              clientLink={clientLink}
+            />
+            <NotesSection dealId={deal.id} onDirtyChange={setNoteDirty} />
+          </div>
+        )}
+      />
+    </>
   );
 }
 
