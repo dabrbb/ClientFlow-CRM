@@ -1,18 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DealStage } from '@prisma/client';
-import {
-  IsEnum,
-  IsInt,
-  IsNumber,
-  IsOptional,
-  IsPositive,
-  IsString,
-  Length,
-  Max,
-  ValidateIf,
-} from 'class-validator';
+import { IsEnum, IsInt, IsPositive, IsString, Length, Max, ValidateIf } from 'class-validator';
 import { INT4_MAX } from 'src/common/validation/int4';
 import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsDealValue, MAX_DEAL_VALUE } from './deal-value.decorator';
 import { IsExpectedCloseDate } from './expected-close-date.decorator';
 
 export class CreateDealDto {
@@ -24,12 +15,11 @@ export class CreateDealDto {
 
   @ApiPropertyOptional({
     type: Number,
+    maximum: MAX_DEAL_VALUE,
     description: 'Positive, at most 2 decimals. Left out means no value.',
     example: 3500,
   })
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @IsPositive()
+  @IsDealValue()
   value?: number;
 
   // The field may be left out, but an explicit null is rejected; IsOptional would let it through.
