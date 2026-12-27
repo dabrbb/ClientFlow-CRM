@@ -52,6 +52,11 @@ import {
   type TasksPageParams,
 } from '@/features/tasks/tasks-query';
 import { UsersPage } from '@/pages/UsersPage';
+import {
+  USERS_PAGE_DEFAULTS,
+  validateUsersSearch,
+  type UsersPageParams,
+} from '@/features/users/users-query';
 
 // Code-based route tree (no file generation). Section paths must stay in sync with NAV_ITEMS in
 // components/layout/nav-items.ts; the typed `Link to` checks them at compile time.
@@ -201,6 +206,9 @@ const activityRoute = createRoute({
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'users',
+  validateSearch: (search: Partial<Record<keyof UsersPageParams, unknown>> & SearchSchemaInput) =>
+    validateUsersSearch(search),
+  search: { middlewares: [stripSearchParams(USERS_PAGE_DEFAULTS)] },
   component: () => (
     <RequireRole role="ADMIN">
       <UsersPage />
