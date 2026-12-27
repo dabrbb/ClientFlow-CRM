@@ -291,9 +291,11 @@ Clients list link here; the Pool rows do not (a pool client's contacts stay hidd
 `sort`, `order`, `page` and `limit` (defaults left out), so "Back to clients" returns to the same
 page of the same search.
 
-- **View.** Name, status (display only), email, phone and the created date.
-- **Edit** (name, email, phone only). Rules as on creation: name 2 to 100 characters, an optional
-  email, an optional phone of 5 to 30 characters. Only the changed fields are sent (`PATCH`); a blank
+- **View.** Name, status, email, phone and the created date.
+- **Edit** (name, email, phone and status). Rules as on creation: name 2 to 100 characters, an optional
+  email, an optional phone of 5 to 30 characters. The status is a list of Lead, Active, Inactive and
+  Lost; any of them may follow any other, so it needs no confirmation (unlike a deal's final stages),
+  and a new client still starts as Lead. Only the changed fields are sent (`PATCH`); a blank
   email or phone is sent as `null`, which clears it. Saving replaces the card with the answer, with
   no second `GET`. If the outcome is unknown (network error, timeout or 5xx) nothing is refreshed:
   what you typed stays in the form, a warning says the save could not be confirmed, and you can press

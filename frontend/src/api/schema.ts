@@ -248,7 +248,7 @@ export interface paths {
         head?: never;
         /**
          * Update a client
-         * @description Send at least one field. name cannot be null; null clears email and phone. A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one.
+         * @description Send at least one field. name and status cannot be null; null clears email and phone. A client the caller may not see (missing, archived, in the pool, or not assigned to them) is reported as 404 with the same body as a missing one.
          */
         patch: operations["ClientsController_update"];
         trace?: never;
@@ -729,6 +729,8 @@ export interface components {
             email?: string | null;
             /** @description null clears it */
             phone?: string | null;
+            /** @description Any status may follow any other, LOST included. It is a label only: deals, tasks and access do not depend on it. Required column: cannot be null. */
+            status?: components["schemas"]["ClientStatus"];
         };
         ClientManagerResponseDto: {
             /**

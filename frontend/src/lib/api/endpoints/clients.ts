@@ -14,7 +14,7 @@ export type ClientsPage = Schemas['ClientsPageResponseDto'];
 // The body of POST /clients. Only the name is required; the status is always LEAD on the server.
 export type CreateClientBody = Schemas['CreateClientDto'];
 // The body of PATCH /clients/:id: every key optional. A missing key leaves the field alone; `null`
-// (email, phone) clears it; the name cannot be null.
+// (email, phone) clears it; the name and the status cannot be null.
 export type UpdateClientBody = Schemas['UpdateClientDto'];
 export type ClientSort = 'name' | 'createdAt';
 export type SortOrder = 'asc' | 'desc';
@@ -70,7 +70,7 @@ export function compactCreateClientBody(body: CreateClientBody): CreateClientBod
 
 // What is sent when changing a client: only the keys given, strings trimmed, and a blank email or
 // phone turned into null (the API refuses "" and clears the field on null). A key that is missing
-// stays missing: it is never turned into null. Anything that is not name, email or phone is dropped.
+// stays missing: it is never turned into null. Any other key is dropped.
 // Safe to apply twice.
 export function compactUpdateClientBody(body: UpdateClientBody): UpdateClientBody {
   const compact: UpdateClientBody = {};
@@ -79,6 +79,7 @@ export function compactUpdateClientBody(body: UpdateClientBody): UpdateClientBod
     compact.email = body.email === null ? null : body.email.trim() || null;
   if (body.phone !== undefined)
     compact.phone = body.phone === null ? null : body.phone.trim() || null;
+  if (body.status !== undefined) compact.status = body.status;
   return compact;
 }
 

@@ -42,8 +42,12 @@ describe('compactUpdateClientBody', () => {
     });
   });
 
-  it('drops any key that is not name, email or phone (the status among them)', () => {
-    const dirty = { name: 'Bob', status: 'LOST', userId: 9, deletedAt: null } as never;
+  it('keeps the status as it is', () => {
+    expect(compactUpdateClientBody({ status: 'LOST' })).toEqual({ status: 'LOST' });
+  });
+
+  it('drops any key the API does not take', () => {
+    const dirty = { name: 'Bob', userId: 9, deletedAt: null } as never;
     expect(Object.keys(compactUpdateClientBody(dirty))).toEqual(['name']);
   });
 
@@ -102,8 +106,8 @@ describe('createClientsApi.update over HTTP', () => {
   it('sends the normalized body: trimmed strings, a blank email or phone as null', async () => {
     await api.update(5, { name: '  Spaced  ', email: '   ', phone: ' 12345 ' });
     expect(JSON.parse(bodies[0] ?? '{}')).toEqual({ name: 'Spaced', email: null, phone: '12345' });
-    await api.update(5, { status: 'LOST', name: 'Ok Name' } as never);
-    expect(bodies[1]).toBe('{"name":"Ok Name"}');
+    await api.update(5, { userId: 9, name: 'Ok Name', status: 'LOST' } as never);
+    expect(bodies[1]).toBe('{"name":"Ok Name","status":"LOST"}');
   });
 
   it('sends nothing for an empty body (the API would answer 400)', async () => {
