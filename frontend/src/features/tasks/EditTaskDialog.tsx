@@ -73,6 +73,7 @@ export function EditTaskDialog({
   onClose,
   onSettled,
   focusAfterClose,
+  onDirtyChange,
 }: {
   editing: TaskEditing | null;
   open: boolean;
@@ -81,12 +82,20 @@ export function EditTaskDialog({
   /** Saved: show the notice and load the list once. */
   onSettled: (notice: TaskNotice) => void;
   focusAfterClose: () => HTMLElement | null;
+  /** Given by a page that asks about everything unsaved itself; without it the dialog asks. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [dirty, setDirty] = useState(false);
   const save = useApiAction(({ id, body }: { id: number; body: UpdateTaskBody }) =>
     updateTask(tasksApi, id, body),
   );
+
+  const unsaved = open && dirty;
+  useEffect(() => {
+    onDirtyChange?.(unsaved);
+    return () => onDirtyChange?.(false);
+  }, [unsaved, onDirtyChange]);
 
   const leave = () => {
     if (save.pending) return;
@@ -129,7 +138,7 @@ export function EditTaskDialog({
           />
         )}
         <UnsavedChangesGuard
-          when={open && dirty}
+          when={unsaved && !onDirtyChange}
           description="You have unsaved changes to this task. If you leave now, they will be lost."
         />
         <ConfirmDiscardDialog
