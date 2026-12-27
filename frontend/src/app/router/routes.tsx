@@ -32,6 +32,11 @@ import { RequireRole } from '@/components/auth/RequireRole';
 import { authStore } from '@/lib/auth/auth';
 import { sanitizeRedirect, validateLoginSearch } from '@/lib/auth/safe-redirect';
 import { ActivityPage } from '@/pages/ActivityPage';
+import {
+  ACTIVITY_PAGE_DEFAULTS,
+  validateActivitySearch,
+  type ActivityPageParams,
+} from '@/features/activity/activity-query';
 import { ClientDetailsPage } from '@/pages/ClientDetailsPage';
 import { ClientsPage } from '@/pages/ClientsPage';
 import { PoolPage } from '@/pages/PoolPage';
@@ -47,6 +52,11 @@ import {
   type TasksPageParams,
 } from '@/features/tasks/tasks-query';
 import { UsersPage } from '@/pages/UsersPage';
+import {
+  USERS_PAGE_DEFAULTS,
+  validateUsersSearch,
+  type UsersPageParams,
+} from '@/features/users/users-query';
 
 // Code-based route tree (no file generation). Section paths must stay in sync with NAV_ITEMS in
 // components/layout/nav-items.ts; the typed `Link to` checks them at compile time.
@@ -182,6 +192,11 @@ const tasksRoute = createRoute({
 const activityRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'activity',
+  // The page state lives in the URL; defaults are left out of links.
+  validateSearch: (
+    search: Partial<Record<keyof ActivityPageParams, unknown>> & SearchSchemaInput,
+  ) => validateActivitySearch(search),
+  search: { middlewares: [stripSearchParams(ACTIVITY_PAGE_DEFAULTS)] },
   component: () => (
     <RequireRole role="ADMIN">
       <ActivityPage />
@@ -191,6 +206,9 @@ const activityRoute = createRoute({
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'users',
+  validateSearch: (search: Partial<Record<keyof UsersPageParams, unknown>> & SearchSchemaInput) =>
+    validateUsersSearch(search),
+  search: { middlewares: [stripSearchParams(USERS_PAGE_DEFAULTS)] },
   component: () => (
     <RequireRole role="ADMIN">
       <UsersPage />

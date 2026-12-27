@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '@/lib/api/client';
+import { createActivityApi } from '@/lib/api/endpoints/activity';
 import { createUsersApi } from '@/lib/api/endpoints/users';
 import { isApiError } from '@/lib/api/errors';
 import { createHarness } from '@/test/auth-harness';
@@ -12,6 +13,23 @@ const failure = (promise: Promise<unknown>) =>
     (e: unknown) => e,
   );
 const PEOPLE = [{ id: 3, name: 'Anna Petrova', role: 'MANAGER' }];
+
+it('users and the activity log are read with the filters as query parameters', async () => {
+  const server = await startServer((_req, res) => sendJson(res, 200, []));
+  const client = createApiClient({ baseURL: server.url });
+  await createUsersApi(client).list();
+  await createActivityApi(client).list({
+    page: 1,
+    limit: 20,
+    userId: 3,
+    createdBefore: '2027-01-01',
+  });
+  expect(server.requests.map((r) => r.url)).toEqual([
+    '/users',
+    '/activity?page=1&limit=20&userId=3&createdBefore=2027-01-01',
+  ]);
+  await server.close();
+});
 
 describe('createUsersApi.colleagues over HTTP', () => {
   let server: TestServer;
