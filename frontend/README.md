@@ -3,7 +3,7 @@
 The web client of ClientFlow CRM. **Status: stages F0 to F12 are done** (app shell, sign-in,
 Dashboard, Clients list, client pool with Claim and admin creation, client details with editing and
 managers, archive and restore, the Deals list, the deal card, and creating, editing and moving deals
-between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14) and the read-only Tasks list (F15). Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
+between stages), and so are the notes of a deal (F13), a client's deals on the client's page (F14), the Tasks list (F15) and working with tasks (F16). Activity and Users are not in the interface yet: they are "Coming soon" placeholders.
 
 ## Stack
 
@@ -318,8 +318,8 @@ page of the same search.
 - **Remove a manager.** A confirmation dialog (focus starts on "Keep"; Escape and an outside click are
   refused while the request runs). The API lets any assigned manager or an admin remove anyone, the
   last manager and oneself included (the client then returns to the pool). A 409 is shown as the API
-  words it: the user still holds open tasks on this client's deals; handing them over is not part of
-  the interface yet (the Tasks page is read-only). A 404 closes the dialog, refreshes the list
+  words it: the user still holds open tasks on this client's deals; they are handed over
+  or closed on the Tasks page. A 404 closes the dialog, refreshes the list
   and says the user is no longer assigned.
 - **Access lost.** When a **manager** removes themselves and the API confirms (204), the whole page is
   replaced by a card "You are no longer a manager of this client" (`ClientAccessLost`) with a link back to the list, and nothing
@@ -565,7 +565,7 @@ notice after a move to Won or Lost, because the button is gone by then.
 
 ### Tasks
 
-`/tasks` lists tasks, read-only for now. **My tasks** (the default) asks `GET /tasks?mine=true`; **All tasks** asks
+`/tasks` lists tasks. **My tasks** (the default) asks `GET /tasks?mine=true`; **All tasks** asks
 `GET /tasks`: for a manager the tasks on the deals of their clients and their own, for an admin all of them.
 
 - **The page opens on what is left to do:** open tasks (To do and In progress), the soonest due first, tasks with no
@@ -576,6 +576,29 @@ notice after a move to Won or Lost, because the button is gone by then.
   late once that UTC day is over, a task due at an exact time right after it.
 - **The page state is in the URL** (`scope`, `search`, `status`, `sort`, `order`, `page`, `limit`; defaults are left
   out). The API has no paging, search or sort for tasks, so all of it except the scope is applied in the browser.
+
+### Working with tasks
+
+The API is the guard; the forms offer only what it would accept.
+
+- **Who can be the assignee** (`useAssignees`). With a deal: the managers of the deal's client. Without a deal: a
+  manager only themselves, an admin anyone. A client in the pool has no managers, so its deals cannot get a task yet,
+  and the form says so.
+- **New task** (`CreateTaskDialog`): title (2 to 100 characters), description (optional, 2 to 1000), due date (optional,
+  a day), deal (optional, searched by title or client) and assignee. It starts as To do. Changing the deal drops an
+  assignee who no longer fits. After a 400, 403 or 404 the dialog stays with what was typed.
+- **Status** is a menu in the row, with no confirmation, because every status can be left again. A task that leaves the
+  list because of the filter is named in the message.
+- **Edit and hand over** (`EditTaskDialog`, opened by the title): the full description, the due date, the status and the
+  assignee; only changed fields are sent. The deal of a task cannot be changed. Closing with unsaved changes asks first.
+- **Reopening** a closed task whose assignee has left the client is a 409. The list then opens the task's dialog, where a
+  new assignee and the status are saved together.
+- **Due dates are days** (UTC). A task that got an exact time through the API keeps it until its date is changed.
+- **An unknown outcome** (network, timeout, 5xx). Create: the dialog closes, the list is loaded once and a warning asks to
+  check it; the request is never repeated, because it could make a second task. Status and edit (`updateTask`): the task
+  is read once and its real state is shown; trying again is safe.
+
+Known limits: a task cannot be deleted (the API has no such route); of two people editing one task the last save wins.
 
 ### Security: known limits (read before going to production)
 
@@ -605,7 +628,7 @@ src/
   components/ui/                 shadcn components; add more with `npx shadcn@latest add <name>`
   features/dashboard/            the Dashboard sections
   features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
-  features/tasks/                the Tasks list: tasks-query (URL state, filter, sort, page), task-rules (open, overdue; used by the Dashboard too), TasksToolbar, TasksTable, TaskStatusBadge, TasksContent
+  features/tasks/                the Tasks list: tasks-query (URL state, filter, sort, page), task-rules (open, overdue; used by the Dashboard too), TasksToolbar, TasksTable, TasksContent, TaskStatusMenu; writes: CreateTaskDialog, EditTaskDialog, TaskFields, TaskDealPicker, task-form (rules, bodies), task-update (one PATCH, one read), task-notice, use-assignees
   features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard, NoteForm and DeleteNoteConfirm (stateless), DeleteNoteDialog, note-form (text rules), note-notice (the words after a write)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
   pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Tasks, Login) and placeholders for the other sections
