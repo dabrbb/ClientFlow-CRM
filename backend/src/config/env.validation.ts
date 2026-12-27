@@ -42,6 +42,34 @@ class CorsOriginsConstraint implements ValidatorConstraintInterface {
   }
 }
 
+// The templates (.env.example) are public, so anyone could sign tokens with a secret copied from them.
+const PLACEHOLDER_SECRET = /^\s*change-me/i;
+
+// The messages below must never contain the value: they are printed at startup.
+@ValidatorConstraint({ name: 'notPlaceholderSecret' })
+class NotPlaceholderSecretConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return typeof value !== 'string' || !PLACEHOLDER_SECRET.test(value);
+  }
+
+  defaultMessage(args: ValidationArguments): string {
+    return `${args.property} still has the placeholder from .env.example; set a long random string`;
+  }
+}
+
+// With one secret for both, a refresh token would be accepted as an access token.
+@ValidatorConstraint({ name: 'differsFromAccessSecret' })
+class DiffersFromAccessSecretConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown, args: ValidationArguments): boolean {
+    // A missing or empty secret is reported by the other rules.
+    return !value || value !== (args.object as EnvironmentVariables).JWT_ACCESS_SECRET;
+  }
+
+  defaultMessage(): string {
+    return 'JWT_REFRESH_SECRET must be different from JWT_ACCESS_SECRET';
+  }
+}
+
 export class EnvironmentVariables {
   @IsString()
   @Matches(/^postgres(ql)?:\/\//, {
@@ -62,11 +90,14 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   @MinLength(16)
+  @Validate(NotPlaceholderSecretConstraint)
   JWT_ACCESS_SECRET!: string;
 
   @IsString()
   @IsNotEmpty()
   @MinLength(16)
+  @Validate(NotPlaceholderSecretConstraint)
+  @Validate(DiffersFromAccessSecretConstraint)
   JWT_REFRESH_SECRET!: string;
 
   @Matches(DURATION_REGEX, {

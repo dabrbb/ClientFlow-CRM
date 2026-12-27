@@ -112,6 +112,43 @@ describe('AllExceptionsFilter', () => {
     });
   });
 
+  describe('errors of the body parser', () => {
+    const httpError = (fields: Record<string, unknown>) =>
+      Object.assign(new Error('raw parser text "SECRET"'), fields);
+
+    it.each([
+      [413, 'Payload Too Large', 'Request body is too large'],
+      [
+        415,
+        'Unsupported Media Type',
+        'Unsupported charset or content encoding of the request body',
+      ],
+      [400, 'Bad Request', 'Request body could not be read'],
+    ])('%i keeps its status with a fixed text and is not logged', (status, error, message) => {
+      const result = run(httpError({ status, statusCode: status, expose: true }));
+
+      expect(result.status).toBe(status);
+      expect(result.body).toMatchObject({ statusCode: status, error, message });
+      expect(JSON.stringify(result.body)).not.toContain('SECRET');
+      expect(loggerError).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ['a 5xx', { status: 500, statusCode: 500, expose: true }],
+      ['a hidden error', { status: 404, statusCode: 404, expose: false }],
+      ['only a status', { status: 404 }],
+      ['no expose flag', { status: 404, statusCode: 404 }],
+      ['two different numbers', { status: 404, statusCode: 400, expose: true }],
+      ['a status that is text', { status: '404', statusCode: '404', expose: true }],
+    ])('%s stays a logged 500', (_name, fields) => {
+      const result = run(httpError(fields));
+
+      expect(result.status).toBe(500);
+      expect(result.body.message).toBe('Internal server error');
+      expect(loggerError).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('unknown errors', () => {
     it.each<[string, unknown]>([
       ['an Error with internals', new Error('connect ECONNREFUSED 10.0.0.5:5432 password=secret')],

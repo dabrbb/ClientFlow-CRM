@@ -77,7 +77,7 @@ Every error response has the same shape:
 }
 ```
 
-`message` is a string, or a list of strings when request validation fails (400). The statuses used: 400 (invalid input), 401 (missing or invalid token), 403 (not allowed for your role), 404 (not found, or not visible to you), 409 (conflict with the current state), 500 (unexpected error).
+`message` is a string, or a list of strings when request validation fails (400). The statuses used: 400 (invalid input), 401 (missing or invalid token), 403 (not allowed for your role), 404 (not found, or not visible to you), 409 (conflict with the current state), 413 (request body over 100 KB), 415 (unsupported charset or compression of the body), 500 (unexpected error).
 
 ## Access model
 

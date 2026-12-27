@@ -1,6 +1,8 @@
 // class-transformer reads design:type metadata to convert PORT. Nest loads reflect-metadata in
 // the running app, but this isolated test has to load it itself.
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { validate } from './env.validation';
 
 type Env = Record<string, string | undefined>;
@@ -97,6 +99,71 @@ describe('validate', () => {
 
     it('rejects a missing secret', () => {
       expect(() => validate(withEnv({ [name]: undefined }))).toThrow(new RegExp(name));
+    });
+  });
+
+  describe('placeholder and identical secrets', () => {
+    const NODE_ENVS = ['development', 'production', 'test', undefined];
+    const SECRET_NAMES = ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'];
+
+    describe.each(NODE_ENVS)('NODE_ENV=%s', (nodeEnv) => {
+      it.each(SECRET_NAMES)('rejects a placeholder in %s', (name) => {
+        const message = errorMessageOf(
+          withEnv({ NODE_ENV: nodeEnv, [name]: 'change-me-LEAK-0123456789' }),
+        );
+
+        expect(message).toContain(`${name} still has the placeholder`);
+        expect(message).not.toContain('LEAK');
+      });
+
+      it('rejects identical secrets without showing them', () => {
+        const same = 'identical-LEAK-0123456789';
+        const message = errorMessageOf(
+          withEnv({ NODE_ENV: nodeEnv, JWT_ACCESS_SECRET: same, JWT_REFRESH_SECRET: same }),
+        );
+
+        expect(message).toContain('JWT_REFRESH_SECRET must be different from JWT_ACCESS_SECRET');
+        expect(message).not.toContain('LEAK');
+      });
+    });
+
+    it.each(['CHANGE-ME-access-0123456789', '  change-me-access-0123456789'])(
+      'rejects the variant "%s"',
+      (secret) => {
+        expect(() => validate(withEnv({ JWT_ACCESS_SECRET: secret }))).toThrow(/placeholder/);
+      },
+    );
+
+    it('accepts a secret that only contains the words further on', () => {
+      const secret = 'x9f2-change-me-0123456789';
+
+      expect(() => validate(withEnv({ JWT_ACCESS_SECRET: secret }))).not.toThrow();
+    });
+
+    it('accepts secrets that differ only in letter case: they are different keys', () => {
+      expect(() =>
+        validate(withEnv({ JWT_REFRESH_SECRET: ACCESS_SECRET.toUpperCase() })),
+      ).not.toThrow();
+    });
+
+    it('does not call two missing secrets identical', () => {
+      const message = errorMessageOf(
+        withEnv({ JWT_ACCESS_SECRET: undefined, JWT_REFRESH_SECRET: undefined }),
+      );
+
+      expect(message).not.toContain('must be different');
+    });
+
+    // The real templates, so a renamed placeholder cannot slip past the rule.
+    it.each(['../.env.example', '.env.example'])('the secrets of %s are rejected', (file) => {
+      const template = readFileSync(join(process.cwd(), file), 'utf8');
+
+      for (const name of SECRET_NAMES) {
+        const value = new RegExp(`^${name}=(.+)$`, 'm').exec(template)?.[1].trim();
+
+        expect(value).toBeDefined();
+        expect(() => validate(withEnv({ [name]: value }))).toThrow(/placeholder/);
+      }
     });
   });
 
