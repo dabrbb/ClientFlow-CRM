@@ -40,6 +40,7 @@ export function DealForm({
   notice,
   noticeKey,
   picker,
+  fixedClient,
   fieldRef,
   onChange,
   onStage,
@@ -59,8 +60,10 @@ export function DealForm({
   notice: string | null;
   /** A new value remounts the notice, so it is announced and focused again. */
   noticeKey: number;
-  /** The props of the client chooser (see DealClientPicker). */
-  picker: Omit<ComponentProps<typeof DealClientPicker>, 'id' | 'pending' | 'error'>;
+  /** The props of the client chooser (see DealClientPicker); null when the client is fixed. */
+  picker: Omit<ComponentProps<typeof DealClientPicker>, 'id' | 'pending' | 'error'> | null;
+  /** The name of the client the deal is for, when there is nothing to choose. */
+  fixedClient?: string;
   fieldRef: (field: TextField) => Ref<HTMLInputElement>;
   onChange: (field: TextField, value: string) => void;
   onStage: (stage: DealStage) => void;
@@ -118,12 +121,20 @@ export function DealForm({
 
       {text('title', { type: 'text' })}
 
-      <DealClientPicker
-        {...picker}
-        id={FIELD_IDS.clientId}
-        pending={pending}
-        error={errors.clientId}
-      />
+      {picker ? (
+        <DealClientPicker
+          {...picker}
+          id={FIELD_IDS.clientId}
+          pending={pending}
+          error={errors.clientId}
+        />
+      ) : (
+        <div id={FIELD_IDS.clientId} tabIndex={-1} className="grid gap-2 outline-none">
+          <p className="text-sm leading-none font-medium">Client</p>
+          <p className="text-sm break-words">{fixedClient}</p>
+          {errors.clientId && <p className="text-sm text-destructive">{errors.clientId}</p>}
+        </div>
+      )}
 
       {text('value', { type: 'text', inputMode: 'decimal' })}
       {text('expectedCloseDate', { type: 'date' })}

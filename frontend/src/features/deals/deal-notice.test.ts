@@ -39,6 +39,10 @@ describe('createDealNotice', () => {
     const notice = createDealNotice(fail('not_found'), 'Big deal');
     expect(notice).toMatchObject({ outcome: 'missing', tone: 'error', refresh: false });
     expect(notice.message).toContain('was not created');
+    expect(notice.message).toContain('Choose another client.');
+    const fixed = createDealNotice(fail('not_found'), 'Big deal', true);
+    expect(fixed.message).toContain('was not created');
+    expect(fixed.message).not.toContain('Choose another');
   });
 
   it('a 400 gets a generic line, other answers the API text; none refresh', () => {

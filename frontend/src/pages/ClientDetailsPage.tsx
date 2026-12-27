@@ -4,6 +4,7 @@ import { ClientArchived } from '@/features/clients/ClientArchived';
 import { ClientAccessLost } from '@/features/clients/ClientAccessLost';
 import { ClientDetailsContent, ClientNotFound } from '@/features/clients/ClientDetailsContent';
 import { EditableClientCard } from '@/features/clients/EditableClientCard';
+import { ClientDealsSection } from '@/features/deals/ClientDealsSection';
 import { ClientManagersSection } from '@/features/clients/ClientManagersSection';
 import { parseClientId } from '@/features/clients/client-id';
 import type { ClientsPageParams } from '@/features/clients/clients-query';
@@ -78,8 +79,13 @@ function ClientDetailsLoader({ id, list }: { id: number; list: ClientsPageParams
         )}
       />
       {/* The loader is keyed by id, so another client never inherits this section's old list. */}
-      {/* Mounted only once the client has loaded: a missing or failing client never asks for managers. */}
-      {shown.data !== null && <ClientManagersSection id={id} onAccessLost={() => setLost(true)} />}
+      {/* Mounted only once the client has loaded: a missing or failing client never asks for its deals or managers. */}
+      {shown.data !== null && (
+        <>
+          <ClientDealsSection client={shown.data} />
+          <ClientManagersSection id={id} onAccessLost={() => setLost(true)} />
+        </>
+      )}
     </>
   );
 }

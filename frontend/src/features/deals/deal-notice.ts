@@ -21,7 +21,12 @@ export interface DealNotice {
 // After "Create deal". When the outcome is unknown the server's own text is never shown and no retry
 // is offered: the deal may exist already, and sending the form again could make a duplicate (the
 // API does not check for one).
-export function createDealNotice(outcome: ActionOutcome<unknown>, title: string): DealNotice {
+export function createDealNotice(
+  outcome: ActionOutcome<unknown>,
+  title: string,
+  /** The form has no client chooser, so choosing another one is not an answer. */
+  clientFixed = false,
+): DealNotice {
   const what = shortName(title);
   if (outcome.ok) {
     return { outcome: 'done', tone: 'success', message: `${what} was created.`, refresh: true };
@@ -42,8 +47,7 @@ export function createDealNotice(outcome: ActionOutcome<unknown>, title: string)
       return {
         outcome: 'missing',
         tone: 'error',
-        message:
-          'This client is no longer available to you, so the deal was not created. Choose another client.',
+        message: `This client is no longer available to you, so the deal was not created.${clientFixed ? '' : ' Choose another client.'}`,
         refresh: false,
       };
     case 'forbidden':

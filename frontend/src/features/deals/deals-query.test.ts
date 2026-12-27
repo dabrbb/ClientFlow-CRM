@@ -7,6 +7,7 @@ import {
   canClearFilters,
   cleared,
   clientOptions,
+  dealsOfClient,
   filterDeals,
   hasFilters,
   sortChoiceKey,
@@ -357,5 +358,20 @@ describe('buildView (filter, sort, page)', () => {
       pages: 0,
     });
     expect(buildView([], params())).toMatchObject({ total: 0, all: 0, pages: 0 });
+  });
+});
+
+describe('dealsOfClient', () => {
+  it('keeps only that client, newest first, the newer id winning a tie', () => {
+    const of = (id: number, clientId: number, createdAt: string) =>
+      deal({ id, createdAt, client: { ...deal().client, id: clientId } });
+    const list = [
+      of(1, 5, '2026-12-01T00:00:00.000Z'),
+      of(2, 6, '2026-12-09T00:00:00.000Z'),
+      of(3, 5, '2026-12-03T00:00:00.000Z'),
+      of(4, 5, '2026-12-03T00:00:00.000Z'),
+    ];
+    expect(dealsOfClient(list, 5).map((d) => d.id)).toEqual([4, 3, 1]);
+    expect(dealsOfClient(list, 7)).toEqual([]);
   });
 });

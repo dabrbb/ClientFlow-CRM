@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,15 +47,20 @@ interface Draft {
 // A refused request (400, 403, 404) is shown in the dialog. A created deal, and an answer that does
 // not say whether it was created (network, timeout, 5xx), end the dialog and go to `onSettled`: the
 // page shows the message and loads the list once.
+//
+// With `client` the deal is for that client: there is no chooser and the clients are not loaded.
 export function CreateDealDialog({
-  isAdmin,
+  client,
+  isAdmin = false,
   poolLink,
   onSettled,
   focusAfterSettled,
 }: {
-  isAdmin: boolean;
+  client?: PickedClient;
+  /** The words for a person with no clients to choose from. */
+  isAdmin?: boolean;
   /** The link to the client pool, for a manager who has no clients. */
-  poolLink: ReactNode;
+  poolLink?: ReactNode;
   onSettled?: (result: CreateResult) => void;
   /** Where focus goes when the dialog has closed after `onSettled` (default: back to the button). */
   focusAfterSettled?: () => HTMLElement | null;
@@ -70,6 +75,16 @@ export function CreateDealDialog({
 
   const guarded = (event: Event) => {
     if (create.pending) event.preventDefault();
+  };
+
+  const panel: PanelProps = {
+    pending: create.pending,
+    submit: (draft) => create.run(draft),
+    onClose: () => setOpen(false),
+    onSettled: (result) => {
+      settled.current = true;
+      onSettled?.(result);
+    },
   };
 
   return (
@@ -104,20 +119,16 @@ export function CreateDealDialog({
         <DialogHeader>
           <DialogTitle>New deal</DialogTitle>
           <DialogDescription>
-            A deal belongs to one client. Choose the client, then fill in the deal.
+            {client
+              ? 'The deal will belong to this client.'
+              : 'A deal belongs to one client. Choose the client, then fill in the deal.'}
           </DialogDescription>
         </DialogHeader>
-        <CreateDealPanel
-          isAdmin={isAdmin}
-          poolLink={poolLink}
-          pending={create.pending}
-          submit={(draft) => create.run(draft)}
-          onClose={() => setOpen(false)}
-          onSettled={(result) => {
-            settled.current = true;
-            onSettled?.(result);
-          }}
-        />
+        {client ? (
+          <CreateDealPanel {...panel} client={client} />
+        ) : (
+          <ChooseClientPanel {...panel} isAdmin={isAdmin} poolLink={poolLink} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -125,25 +136,76 @@ export function CreateDealDialog({
 
 type TextField = 'title' | 'value' | 'expectedCloseDate';
 
-function CreateDealPanel({
-  isAdmin,
-  poolLink,
-  pending,
-  submit,
-  onClose,
-  onSettled,
-}: {
-  isAdmin: boolean;
-  poolLink: ReactNode;
+interface PanelProps {
   pending: boolean;
   submit: (draft: Draft) => Promise<ActionOutcome<Deal> | null>;
   onClose: () => void;
   onSettled: (result: CreateResult) => void;
+}
+
+interface ClientChooser {
+  picker: NonNullable<ComponentProps<typeof DealForm>['picker']>;
+  /** Nobody to make a deal for: the chooser says so, and sending stays off. */
+  noClients: boolean;
+  /** The API no longer knows the chosen client. */
+  onMissing: () => void;
+}
+
+// The form with a client chooser: it owns the choice and the loading of the clients.
+function ChooseClientPanel({
+  isAdmin,
+  poolLink,
+  ...panel
+}: PanelProps & { isAdmin: boolean; poolLink: ReactNode }) {
+  const [selected, setSelected] = useState<PickedClient | null>(null);
+  const [search, setSearch] = useState('');
+
+  // Each search is its own load: a new key cancels the old one, and a late answer to it is dropped.
+  const clients = useApiResource(
+    (signal) => clientsApi.list(pickerQuery(search), signal),
+    pickerKey(search),
+  );
+
+  return (
+    <CreateDealPanel
+      {...panel}
+      client={selected}
+      chooser={{
+        picker: {
+          clients,
+          search,
+          selected,
+          isAdmin,
+          poolLink,
+          onSearch: setSearch,
+          onSelect: setSelected,
+        },
+        noClients: clients.data !== null && clients.data.meta.total === 0 && search.trim() === '',
+        onMissing: () => {
+          // Forget the choice and read the list again.
+          setSelected(null);
+          clients.reload();
+        },
+      }}
+    />
+  );
+}
+
+function CreateDealPanel({
+  client,
+  chooser,
+  pending,
+  submit,
+  onClose,
+  onSettled,
+}: PanelProps & {
+  /** Who the deal is for; null until one is chosen. */
+  client: PickedClient | null;
+  /** Left out, the client is fixed. */
+  chooser?: ClientChooser;
 }) {
   const [values, setValues] = useState<DealFormValues>(EMPTY_DEAL_FORM);
   const [stage, setStage] = useState<DealStage>('NEW');
-  const [selected, setSelected] = useState<PickedClient | null>(null);
-  const [search, setSearch] = useState('');
   const [touched, setTouched] = useState<TouchedFields>({});
   const [submitted, setSubmitted] = useState(false);
   const [server, setServer] = useState<DealFormErrors>({});
@@ -151,15 +213,7 @@ function CreateDealPanel({
   const [noticeKey, setNoticeKey] = useState(0);
   const inputs = useRef<Partial<Record<TextField, HTMLInputElement | null>>>({});
 
-  // Each search is its own load: a new key cancels the old one, and a late answer to it is dropped.
-  const clients = useApiResource(
-    (signal) => clientsApi.list(pickerQuery(search), signal),
-    pickerKey(search),
-  );
-  // Nobody to make a deal for: the chooser says so, and sending stays off.
-  const noClients = clients.data !== null && clients.data.meta.total === 0 && search.trim() === '';
-
-  const input = { values, stage, clientId: selected?.id ?? null };
+  const input = { values, stage, clientId: client?.id ?? null };
   const errors = shownErrors({ input, touched, submitted, server });
 
   const focusField = (field: CreateField) => {
@@ -197,10 +251,10 @@ function CreateDealPanel({
     }
 
     // `null`: another submit is already running (a double click or a double Enter).
-    const outcome = await submit({ values, stage, clientId: selected?.id ?? null });
+    const outcome = await submit(input);
     if (outcome === null) return;
 
-    const result = createDealNotice(outcome, values.title);
+    const result = createDealNotice(outcome, values.title, chooser === undefined);
     if (result.outcome === 'done' || result.outcome === 'unknown') {
       onClose();
       onSettled({ notice: result, deal: outcome.ok ? outcome.data : null });
@@ -208,9 +262,7 @@ function CreateDealPanel({
     }
 
     if (result.outcome === 'missing') {
-      // The client is gone: forget the choice and read the list again.
-      setSelected(null);
-      clients.reload();
+      chooser?.onMissing();
       showNotice(result.message);
       return;
     }
@@ -233,22 +285,22 @@ function CreateDealPanel({
       stage={stage}
       errors={errors}
       pending={pending}
-      blocked={noClients}
+      blocked={chooser?.noClients ?? false}
       notice={notice}
       noticeKey={noticeKey}
-      picker={{
-        clients,
-        search,
-        selected,
-        isAdmin,
-        poolLink,
-        onSearch: setSearch,
-        onSelect: (client) => {
-          setSelected(client);
-          setNotice(null);
-          clearServer('clientId');
-        },
-      }}
+      fixedClient={client?.name}
+      picker={
+        chooser
+          ? {
+              ...chooser.picker,
+              onSelect: (next) => {
+                chooser.picker.onSelect(next);
+                setNotice(null);
+                clearServer('clientId');
+              },
+            }
+          : null
+      }
       fieldRef={(field) => (element) => {
         inputs.current[field] = element;
       }}

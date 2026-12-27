@@ -44,7 +44,8 @@ export function ActionNotice({
       )}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <p className="min-w-0 flex-1 break-words">
+      {/* `anywhere`, not `break-words`: only it lets a long name shrink a grid around the notice. */}
+      <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {message}
         {link ? <> {link}</> : null}
       </p>

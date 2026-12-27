@@ -205,6 +205,13 @@ export function filterDeals(
   );
 }
 
+// The deals of one client, newest first, for the client's page.
+export const dealsOfClient = (deals: readonly Deal[], client: number): Deal[] =>
+  sortDeals(filterDeals(deals, { search: '', stage: undefined, client }), {
+    sort: 'createdAt',
+    order: 'desc',
+  });
+
 export interface ClientOption {
   id: number;
   name: string;
