@@ -32,6 +32,11 @@ import { RequireRole } from '@/components/auth/RequireRole';
 import { authStore } from '@/lib/auth/auth';
 import { sanitizeRedirect, validateLoginSearch } from '@/lib/auth/safe-redirect';
 import { ActivityPage } from '@/pages/ActivityPage';
+import {
+  ACTIVITY_PAGE_DEFAULTS,
+  validateActivitySearch,
+  type ActivityPageParams,
+} from '@/features/activity/activity-query';
 import { ClientDetailsPage } from '@/pages/ClientDetailsPage';
 import { ClientsPage } from '@/pages/ClientsPage';
 import { PoolPage } from '@/pages/PoolPage';
@@ -182,6 +187,11 @@ const tasksRoute = createRoute({
 const activityRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'activity',
+  // The page state lives in the URL; defaults are left out of links.
+  validateSearch: (
+    search: Partial<Record<keyof ActivityPageParams, unknown>> & SearchSchemaInput,
+  ) => validateActivitySearch(search),
+  search: { middlewares: [stripSearchParams(ACTIVITY_PAGE_DEFAULTS)] },
   component: () => (
     <RequireRole role="ADMIN">
       <ActivityPage />

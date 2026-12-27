@@ -1,4 +1,4 @@
-import { describeActivity } from '@/features/dashboard/activity';
+import { describeActivity } from '@/features/activity/describe-activity';
 import { SectionCard } from '@/features/dashboard/SectionCard';
 import { formatDateTime } from '@/lib/format';
 import { dashboardApi } from '@/lib/api/endpoints/dashboard';

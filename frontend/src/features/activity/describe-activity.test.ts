@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeActivity } from '@/features/dashboard/activity';
+import { describeActivity } from '@/features/activity/describe-activity';
 import { activity } from '@/test/fixtures';
 
 describe('describeActivity', () => {
