@@ -22,11 +22,10 @@ import {
   type TaskField,
   type TaskFormErrors,
 } from '@/features/tasks/task-form';
-import { createTaskResult, type TaskNotice } from '@/features/tasks/task-notice';
+import { createTaskResult, type HiddenNote, type TaskNotice } from '@/features/tasks/task-notice';
 import { TaskDealPicker } from '@/features/tasks/TaskDealPicker';
 import { focusTaskField } from '@/features/tasks/task-dom';
 import { AssigneeField, TaskTextFields } from '@/features/tasks/TaskFields';
-import type { TasksPageParams } from '@/features/tasks/tasks-query';
 import { useAssignees } from '@/features/tasks/use-assignees';
 import type { ActionOutcome } from '@/lib/action-runner';
 import { dealsApi, type Deal } from '@/lib/api/endpoints/deals';
@@ -39,12 +38,11 @@ import { useApiResource } from '@/lib/use-api-resource';
 // refuse to close while it is in flight. A refused request keeps the form open; a created task, and
 // an answer that does not say whether it was created, close it and go to `onSettled`.
 export function CreateTaskDialog({
-  params,
+  hidden,
   onSettled,
   focusAfterSettled,
 }: {
-  /** The list on screen, to say when it does not show the new task. */
-  params: TasksPageParams;
+  hidden: HiddenNote;
   /** Show the notice and load the list once. */
   onSettled: (notice: TaskNotice) => void;
   focusAfterSettled: () => HTMLElement | null;
@@ -86,7 +84,7 @@ export function CreateTaskDialog({
           </DialogDescription>
         </DialogHeader>
         <CreateTaskForm
-          params={params}
+          hidden={hidden}
           pending={create.pending}
           submit={create.run}
           onClose={() => setOpen(false)}
@@ -103,13 +101,13 @@ export function CreateTaskDialog({
 
 // Mounted only while the dialog is open, so closing it clears everything.
 function CreateTaskForm({
-  params,
+  hidden,
   pending,
   submit,
   onClose,
   onSettled,
 }: {
-  params: TasksPageParams;
+  hidden: HiddenNote;
   pending: boolean;
   submit: (body: CreateTaskBody) => Promise<ActionOutcome<CreatedTask> | null>;
   onClose: () => void;
@@ -151,7 +149,11 @@ function CreateTaskForm({
     // `null`: another submit is already running (a double click or a double Enter).
     const outcome = await submit(toCreateBody(text, assigneeId, deal?.id ?? null));
     if (outcome === null) return;
-    const result = createTaskResult(outcome, text.title, params, selfId);
+    const result = createTaskResult(
+      outcome,
+      { title: text.title, status: 'TODO', assigneeId },
+      hidden,
+    );
     if (result.kind === 'settled') {
       onSettled(result.notice);
       return;
@@ -162,8 +164,10 @@ function CreateTaskForm({
     setServer(fromApi.fields);
     const field = firstError(fromApi.fields);
     if (field) focusTaskField(field);
-    if (!field || fromApi.general.length > 0) refuse(fromApi.general.join(' ') || result.message);
-    else setNotice(null);
+    if (!field || fromApi.general.length > 0) {
+      const again = outcome.error.kind === 'not_found' ? ' Choose again.' : '';
+      refuse(fromApi.general.join(' ') || `${result.message}${again}`);
+    } else setNotice(null);
     // The people or the deals are not what they were when the form opened.
     if (fromApi.fields.assigneeId || outcome.error.kind === 'not_found') assignees.reload();
     if (outcome.error.kind === 'not_found') {

@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { ActionNotice } from '@/features/clients/ActionNotice';
 import { CreateTaskDialog } from '@/features/tasks/CreateTaskDialog';
-import { EditTaskDialog, type TaskEditing } from '@/features/tasks/EditTaskDialog';
-import { REASSIGN_FIRST, statusNotice, type TaskNotice } from '@/features/tasks/task-notice';
-import { updateTask } from '@/features/tasks/task-update';
+import { EditTaskDialog } from '@/features/tasks/EditTaskDialog';
+import { hiddenNote } from '@/features/tasks/task-notice';
 import { TasksContent } from '@/features/tasks/TasksContent';
 import {
   cleared,
@@ -15,19 +13,15 @@ import {
   type TaskScope,
   type TasksPageParams,
 } from '@/features/tasks/tasks-query';
-import { openButtonId } from '@/features/tasks/task-dom';
+import { useTaskWrites } from '@/features/tasks/use-task-writes';
 import { TasksToolbar } from '@/features/tasks/TasksToolbar';
-import { tasksApi, type Task, type TaskStatus } from '@/lib/api/endpoints/tasks';
+import { tasksApi } from '@/lib/api/endpoints/tasks';
 import { useAuth } from '@/lib/auth/use-auth';
 import { formatCount } from '@/lib/format';
-import { useApiAction } from '@/lib/use-api-action';
 import { useApiResource } from '@/lib/use-api-resource';
 
 // A route API instead of importing the route: the route file imports this page.
 const route = getRouteApi('/app/tasks');
-
-const NOTICE_ID = 'tasks-notice';
-const focusNotice = () => document.getElementById(NOTICE_ID);
 
 const SCOPES: readonly { scope: TaskScope; label: string }[] = [
   { scope: 'mine', label: 'My tasks' },
@@ -50,43 +44,12 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
   const tasks = resource.data;
   const matching = tasks === null ? 0 : filterTasks(tasks, params).length;
 
-  const [notice, setNotice] = useState<(TaskNotice & { key: number }) | null>(null);
-  // A write says what happened and the list is loaded once.
-  const onSettled = (next: TaskNotice) => {
-    setNotice((previous) => ({ ...next, key: (previous?.key ?? 0) + 1 }));
-    resource.reload();
-  };
-
-  // The dialog keeps its last task while it closes, so "open" is apart from "what".
-  const [editing, setEditing] = useState<TaskEditing | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const saved = useRef(false);
-  const openEditor = (next: Omit<TaskEditing, 'key'>) => {
-    saved.current = false;
-    setEditing((previous) => ({ ...next, key: (previous?.key ?? 0) + 1 }));
-    setEditorOpen(true);
-  };
-
-  const statusChange = useApiAction(({ id, status }: { id: number; status: TaskStatus }) =>
-    updateTask(tasksApi, id, { status }),
-  );
-  // The filters may change while the request runs; the answer is about the list on screen then.
-  const latestParams = useRef(params);
-  useEffect(() => {
-    latestParams.current = params;
+  const selfId = user?.id ?? null;
+  const writes = useTaskWrites({
+    reload: resource.reload,
+    hidden: (task) => hiddenNote(task, params, selfId),
+    noticeId: 'tasks-notice',
   });
-  const onStatus = async (task: Task, status: TaskStatus) => {
-    const outcome = await statusChange.run({ id: task.id, status });
-    // `null`: another change is already running. updateTask itself never fails.
-    if (!outcome?.ok) return;
-    const result = outcome.data;
-    if (result.kind === 'refused' && result.error.kind === 'conflict') {
-      // The task can be handed over and reopened in one save: go straight there.
-      openEditor({ task, status, notice: REASSIGN_FIRST });
-      return;
-    }
-    onSettled(statusNotice(result, task, status, latestParams.current, user?.id ?? null));
-  };
 
   // Each change is a history entry: Back undoes it.
   const change = (next: Partial<Omit<TasksPageParams, 'page'>>) =>
@@ -108,30 +71,18 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
             </>
           )}
         </p>
-        <CreateTaskDialog params={params} onSettled={onSettled} focusAfterSettled={focusNotice} />
+        <CreateTaskDialog {...writes.creator} />
       </div>
-      {notice && (
-        <ActionNotice
-          key={notice.key}
-          id={NOTICE_ID}
-          tone={notice.tone}
-          message={notice.message}
-          onDismiss={() => setNotice(null)}
-        />
-      )}
+      {writes.notice && <ActionNotice key={writes.notice.key} {...writes.notice.props} />}
       <TasksContent
         resource={resource}
         params={params}
-        selfId={user?.id ?? null}
+        selfId={selfId}
         onSort={(column) => change(sortToggle(params, column))}
         onPage={(page) => void navigate({ search: (prev) => ({ ...prev, page }) })}
         onClear={onClear}
         onAllStatuses={() => change({ status: 'ALL' })}
-        actions={{
-          savingId: statusChange.arg?.id ?? null,
-          onStatus: (task, status) => void onStatus(task, status),
-          onOpen: (task) => openEditor({ task }),
-        }}
+        actions={writes.actions}
         dealLink={(deal, children) => (
           <Link
             to="/deals/$dealId"
@@ -142,20 +93,7 @@ function ScopedTasks({ params }: { params: TasksPageParams }) {
           </Link>
         )}
       />
-      <EditTaskDialog
-        editing={editing}
-        open={editorOpen}
-        params={params}
-        onClose={() => setEditorOpen(false)}
-        onSettled={(next) => {
-          saved.current = true;
-          onSettled(next);
-        }}
-        focusAfterClose={() =>
-          (saved.current ? focusNotice() : null) ??
-          (editing && document.getElementById(openButtonId(editing.task.id)))
-        }
-      />
+      <EditTaskDialog {...writes.editor} />
     </>
   );
 }

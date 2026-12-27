@@ -31,11 +31,15 @@ import {
   type TaskField,
   type TaskFormErrors,
 } from '@/features/tasks/task-form';
-import { editNotice, savedNotice, type TaskNotice } from '@/features/tasks/task-notice';
+import {
+  editNotice,
+  savedNotice,
+  type HiddenNote,
+  type TaskNotice,
+} from '@/features/tasks/task-notice';
 import { updateTask, type TaskUpdateResult } from '@/features/tasks/task-update';
 import { focusTaskField } from '@/features/tasks/task-dom';
 import { AssigneeField, TaskTextFields } from '@/features/tasks/TaskFields';
-import type { TasksPageParams } from '@/features/tasks/tasks-query';
 import { useAssignees } from '@/features/tasks/use-assignees';
 import {
   tasksApi,
@@ -65,14 +69,14 @@ export interface TaskEditing {
 export function EditTaskDialog({
   editing,
   open,
-  params,
+  hidden,
   onClose,
   onSettled,
   focusAfterClose,
 }: {
   editing: TaskEditing | null;
   open: boolean;
-  params: TasksPageParams;
+  hidden: HiddenNote;
   onClose: () => void;
   /** Saved: show the notice and load the list once. */
   onSettled: (notice: TaskNotice) => void;
@@ -108,7 +112,7 @@ export function EditTaskDialog({
           <EditTaskForm
             key={editing.key}
             editing={editing}
-            params={params}
+            hidden={hidden}
             pending={save.pending}
             submit={async (id, body) => {
               const outcome = await save.run({ id, body });
@@ -148,7 +152,7 @@ export function EditTaskDialog({
 
 function EditTaskForm({
   editing,
-  params,
+  hidden,
   pending,
   submit,
   onDirtyChange,
@@ -156,7 +160,7 @@ function EditTaskForm({
   onSaved,
 }: {
   editing: TaskEditing;
-  params: TasksPageParams;
+  hidden: HiddenNote;
   pending: boolean;
   submit: (id: number, body: UpdateTaskBody) => Promise<TaskUpdateResult | null>;
   onDirtyChange: (dirty: boolean) => void;
@@ -207,7 +211,7 @@ function EditTaskForm({
     const result = await submit(task.id, body);
     if (result === null) return;
     if (result.kind === 'saved') {
-      onSaved(savedNotice(result.task, params, selfId));
+      onSaved(savedNotice(result.task, hidden));
       return;
     }
     // What was typed stays; what counts as a change is measured against the real task.

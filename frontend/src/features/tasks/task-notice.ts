@@ -14,9 +14,14 @@ export interface TaskNotice {
 }
 
 /** What decides whether a task is in the list on screen. */
-type Listed = Pick<Task, 'title' | 'status'> & { assigneeId: number };
+export type Listed = Pick<Task, 'title' | 'status'> & { assigneeId: number };
 
-// Added to a success when the list on screen does not show the task, so it does not look lost.
+/** What to add when the list on screen hides the task, so it does not look lost; '' if it does not. */
+export type HiddenNote = (task: Listed) => string;
+
+export const toListed = (task: Task): Listed => ({ ...task, assigneeId: task.assignee.id });
+
+// The note of the Tasks page.
 export function hiddenNote(task: Listed, params: TasksPageParams, selfId: number | null): string {
   const inScope = params.scope === 'all' || task.assigneeId === selfId;
   const shown = inScope && filterTasks([task], params).length > 0;
@@ -31,26 +36,26 @@ export type CreateTaskResult =
 
 export function createTaskResult(
   outcome: ActionOutcome<Listed>,
-  title: string,
-  params: TasksPageParams,
-  selfId: number | null,
+  /** The task as it was sent. */
+  draft: Listed,
+  hidden: HiddenNote,
 ): CreateTaskResult {
-  const what = shortName(title);
+  const what = shortName(draft.title);
   if (outcome.ok) {
-    const message = `${what} was created.${hiddenNote(outcome.data, params, selfId)}`;
+    const message = `${what} was created.${hidden(outcome.data)}`;
     return { kind: 'settled', notice: { tone: 'success', message } };
   }
   const { error } = outcome;
   if (isUnknownOutcome(error)) {
-    const message = `Could not confirm that ${what} was created. The list was refreshed; check it (All tasks shows more) before sending the form again, because a second submit can create a duplicate.`;
+    const elsewhere = hidden(draft) ? ' The current list would not show it, so look wider.' : '';
+    const message = `Could not confirm that ${what} was created. The list was refreshed; check it before sending the form again, because a second submit can create a duplicate.${elsewhere}`;
     return { kind: 'settled', notice: { tone: 'warning', message } };
   }
   switch (error.kind) {
     case 'not_found':
       return {
         kind: 'refused',
-        message:
-          'The deal or the assignee is no longer available, so the task was not created. Choose again.',
+        message: 'The deal or the assignee is no longer available, so the task was not created.',
       };
     case 'forbidden':
       return {
@@ -74,19 +79,16 @@ export function statusNotice(
   result: TaskUpdateResult,
   task: Pick<Task, 'title'>,
   status: TaskStatus,
-  params: TasksPageParams,
-  selfId: number | null,
+  hidden: HiddenNote,
 ): TaskNotice {
   const what = shortName(task.title);
   const label = TASK_STATUS_LABELS[status];
   switch (result.kind) {
-    case 'saved': {
-      const listed = { ...result.task, assigneeId: result.task.assignee.id };
+    case 'saved':
       return {
         tone: 'success',
-        message: `${what}: the status is now “${label}”.${hiddenNote(listed, params, selfId)}`,
+        message: `${what}: the status is now “${label}”.${hidden(toListed(result.task))}`,
       };
-    }
     case 'not_saved':
       return {
         tone: 'warning',
@@ -106,13 +108,9 @@ export function statusNotice(
 }
 
 // After "Save changes" in the task's dialog.
-export function savedNotice(
-  task: Task,
-  params: TasksPageParams,
-  selfId: number | null,
-): TaskNotice {
-  const note = hiddenNote({ ...task, assigneeId: task.assignee.id }, params, selfId);
-  return { tone: 'success', message: `${shortName(task.title)} was saved.${note}` };
+export function savedNotice(task: Task, hidden: HiddenNote): TaskNotice {
+  const message = `${shortName(task.title)} was saved.${hidden(toListed(task))}`;
+  return { tone: 'success', message };
 }
 
 // A save that did not go through: the dialog stays open with what was typed.
