@@ -28,14 +28,17 @@ function timePart(date: Date, timeZone?: string): string {
   }).format(date);
 }
 
+// A due date given without a time is stored as midnight UTC, so that moment means "the whole day".
+export function isDateOnly(date: Date): boolean {
+  return date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0;
+}
+
 // A task's due date, in UTC like the "Tasks today" number. The time is shown only when there is
-// one (a date-only value is stored as midnight UTC).
+// one (see isDateOnly).
 export function formatDueDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return INVALID;
-  const midnight =
-    date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0;
-  return midnight
+  return isDateOnly(date)
     ? datePart(date, 'UTC')
     : `${datePart(date, 'UTC')}, ${timePart(date, 'UTC')} UTC`;
 }
