@@ -1,7 +1,7 @@
 import { dealStageValues } from '@/api/schema';
 import type { components } from '@/api/types';
 import type { Deal, Task } from '@/lib/api/endpoints/dashboard';
-import { isOpenTask } from '@/features/tasks/task-rules';
+import { deadline, isOpenTask } from '@/features/tasks/task-rules';
 
 type DealStage = components['schemas']['DealStage'];
 
@@ -49,11 +49,11 @@ export interface UpcomingTasks {
   openCount: number;
 }
 
-// Open tasks, soonest due first; tasks with no due date come last, then by id for a stable order.
+// Open tasks, soonest deadline first (so the overdue ones lead); tasks with no due date come last, then by id for a stable order.
 export function pickUpcomingTasks(tasks: readonly Task[], limit: number): UpcomingTasks {
   const open = tasks.filter(isOpenTask).sort((a, b) => {
-    const aTime = a.dueDate === null ? Infinity : new Date(a.dueDate).getTime();
-    const bTime = b.dueDate === null ? Infinity : new Date(b.dueDate).getTime();
+    const aTime = deadline(a) ?? Infinity;
+    const bTime = deadline(b) ?? Infinity;
     if (aTime !== bTime) return aTime < bTime ? -1 : 1;
     return a.id - b.id;
   });

@@ -102,6 +102,17 @@ describe('pickUpcomingTasks', () => {
     expect(tasks.map((t) => t.id)).toEqual([3, 4, 2, 1, 5]);
   });
 
+  it('a task due at a time comes before one that has the whole same day', () => {
+    const { tasks } = pickUpcomingTasks(
+      [
+        task({ id: 1, dueDate: '2026-12-20T00:00:00.000Z' }),
+        task({ id: 2, dueDate: '2026-12-20T09:00:00.000Z' }),
+      ],
+      5,
+    );
+    expect(tasks.map((t) => t.id)).toEqual([2, 1]);
+  });
+
   it('cuts to the limit but reports how many are open', () => {
     const many = Array.from({ length: 8 }, (_, i) =>
       task({ id: i + 1, dueDate: `2026-12-${10 + i}T00:00:00.000Z` }),
