@@ -9,10 +9,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { openButtonId } from '@/features/tasks/task-dom';
 import { isOverdue } from '@/features/tasks/task-rules';
 import type { TaskSort, TasksPageParams } from '@/features/tasks/tasks-query';
-import { TaskStatusBadge } from '@/features/tasks/TaskStatusBadge';
-import type { Task } from '@/lib/api/endpoints/tasks';
+import { TaskStatusMenu } from '@/features/tasks/TaskStatusMenu';
+import type { Task, TaskStatus } from '@/lib/api/endpoints/tasks';
 import { formatDate, formatDueDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -20,7 +21,7 @@ import { cn } from '@/lib/utils';
 // assignee at lg; until then they are lines under the title.
 const COLUMNS = {
   title: '',
-  status: 'w-[104px] sm:w-32',
+  status: 'w-[124px] sm:w-32',
   due: 'hidden w-44 sm:table-cell',
   deal: 'hidden w-[20%] lg:table-cell',
   assignee: 'hidden w-[14%] lg:table-cell',
@@ -28,6 +29,13 @@ const COLUMNS = {
 } as const;
 
 export type DealLinkRenderer = (deal: NonNullable<Task['deal']>, children: ReactNode) => ReactNode;
+
+export interface TaskActions {
+  /** The task being changed; null when idle. */
+  savingId: number | null;
+  onStatus: (task: Task, status: TaskStatus) => void;
+  onOpen: (task: Task) => void;
+}
 
 function DueDate({ task, now }: { task: Task; now: Date }) {
   if (task.dueDate === null) return <EmptyValue />;
@@ -56,6 +64,7 @@ export function TasksTable({
   sorting,
   onSort,
   dealLink,
+  actions,
 }: {
   tasks: readonly Task[];
   /** The moment "overdue" is judged by. */
@@ -66,6 +75,7 @@ export function TasksTable({
   sorting: Pick<TasksPageParams, 'sort' | 'order'>;
   onSort: (column: TaskSort) => void;
   dealLink: DealLinkRenderer;
+  actions: TaskActions;
 }) {
   const head = { sorting, onSort };
   return (
@@ -86,7 +96,14 @@ export function TasksTable({
           return (
             <TableRow key={task.id}>
               <TableCell className={cn(COLUMNS.title, 'whitespace-normal')}>
-                <span className="font-medium [overflow-wrap:anywhere]">{task.title}</span>
+                <button
+                  type="button"
+                  id={openButtonId(task.id)}
+                  className="rounded-sm text-left font-medium [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  onClick={() => actions.onOpen(task)}
+                >
+                  {task.title}
+                </button>
                 {task.description && (
                   <span className="mt-0.5 line-clamp-2 text-xs [overflow-wrap:anywhere] text-muted-foreground">
                     {task.description}
@@ -107,7 +124,12 @@ export function TasksTable({
                 </span>
               </TableCell>
               <TableCell className={COLUMNS.status}>
-                <TaskStatusBadge status={task.status} />
+                <TaskStatusMenu
+                  task={task}
+                  saving={actions.savingId === task.id}
+                  disabled={actions.savingId !== null}
+                  onStatus={(status) => actions.onStatus(task, status)}
+                />
               </TableCell>
               <TableCell className={cn(COLUMNS.due, 'whitespace-normal text-muted-foreground')}>
                 <DueDate task={task} now={now} />

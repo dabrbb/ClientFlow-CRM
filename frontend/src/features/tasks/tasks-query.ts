@@ -105,10 +105,10 @@ export const SORT_CHOICES: readonly TaskSortChoice[] = [
   { sort: 'createdAt', order: 'asc', label: 'Oldest first' },
 ];
 
-export function filterTasks(
-  tasks: readonly Task[],
+export function filterTasks<T extends Pick<Task, 'title' | 'status'>>(
+  tasks: readonly T[],
   { search, status }: Pick<TasksPageParams, 'search' | 'status'>,
-): Task[] {
+): T[] {
   const needle = search.trim().toLocaleLowerCase();
   return tasks.filter(
     (task) =>
