@@ -38,6 +38,10 @@ describe('createTaskResult', () => {
     expect(result.kind === 'settled' && result.notice.tone).toBe('warning');
     expect(JSON.stringify(result)).toMatch(/duplicate/);
     expect(JSON.stringify(result)).not.toContain('SERVER TEXT');
+    // Among my tasks a task for someone else would not show up: the check must look wider.
+    expect(JSON.stringify(result)).not.toMatch(/look wider/);
+    const other = createTaskResult({ ok: false, error: err(kind) }, row, inMine(2));
+    expect(JSON.stringify(other)).toMatch(/look wider/);
   });
   it.each<ApiErrorKind>(['validation', 'forbidden', 'not_found'])('%s: the form stays', (kind) => {
     expect(createTaskResult({ ok: false, error: err(kind) }, row, inMine(1)).kind).toBe('refused');
