@@ -50,6 +50,7 @@ Every error, whoever raises it, leaves the API in one shape:
 - **Database errors.** A unique-constraint violation is a 409 (`A record with the same unique value already exists`), also when two requests race, for example two simultaneous registrations of one email. A missing record reported by the database is a 404 (`Record not found`). The texts are fixed: column names and values never reach the client.
 - **Unexpected errors** are a 500 with `Internal server error`. The real error and its stack are written only to the server log.
 - **`PATCH` bodies.** An update must contain at least one field (an empty object or an array is a 400), and `null` is rejected for required fields (for example a client `name` or `status`, a deal `title`, a task `status`). For fields that may be empty, `null` clears the value (for example a client `phone`, a task `dueDate`).
+- **Spaces around a text** (names, titles, descriptions, phones, notes) are removed before its length is checked, so a name made only of spaces is a 400. Passwords are kept as typed.
 
 ## Archiving clients
 

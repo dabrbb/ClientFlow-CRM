@@ -3,6 +3,7 @@ import { ClientStatus } from '@prisma/client';
 import { IsEnum, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 import { IsEmailAddress } from 'src/common/validation/email-address.decorator';
 import { IsStorableText } from 'src/common/validation/storable-text.decorator';
+import { Trim } from 'src/common/validation/trim.decorator';
 
 export class UpdateClientDto {
   // ValidateIf instead of IsOptional: name and status are required columns, so null must be a 400.
@@ -13,6 +14,7 @@ export class UpdateClientDto {
     maxLength: 100,
   })
   @ValidateIf((_, value) => value !== undefined)
+  @Trim()
   @IsString()
   @Length(2, 100)
   @IsStorableText()
@@ -36,6 +38,7 @@ export class UpdateClientDto {
     description: 'null clears it',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(5, 30)
   @IsStorableText()

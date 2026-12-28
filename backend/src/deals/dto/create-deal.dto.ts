@@ -3,11 +3,13 @@ import { DealStage } from '@prisma/client';
 import { IsEnum, IsInt, IsPositive, IsString, Length, Max, ValidateIf } from 'class-validator';
 import { INT4_MAX } from 'src/common/validation/int4';
 import { IsStorableText } from 'src/common/validation/storable-text.decorator';
+import { Trim } from 'src/common/validation/trim.decorator';
 import { IsDealValue, MAX_DEAL_VALUE } from './deal-value.decorator';
 import { IsExpectedCloseDate } from './expected-close-date.decorator';
 
 export class CreateDealDto {
   @ApiProperty({ minLength: 2, maxLength: 100, example: 'Website redesign' })
+  @Trim()
   @IsString()
   @Length(2, 100)
   @IsStorableText()

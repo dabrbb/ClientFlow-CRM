@@ -8,6 +8,7 @@ import {
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { ParseIntPipe } from '@nestjs/common';
 import { getMetadataStorage } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ActivityController } from 'src/activity/activity.controller';
@@ -286,6 +287,21 @@ describe('documented routes', () => {
             property,
             required: !optional.has(property),
           });
+        }
+      });
+
+      // `search` is not stored: it is matched as it was typed.
+      it('trims every text that is stored', () => {
+        const texts = getMetadataStorage()
+          .getTargetValidationMetadatas(dto, '', false, false)
+          .filter((m) => m.name === 'isStorableText' && m.propertyName !== 'search')
+          .map((m) => m.propertyName);
+
+        for (const name of texts) {
+          expect(plainToInstance(dto, { [name]: ' \n Acme  Ltd ' })).toHaveProperty(
+            name,
+            'Acme  Ltd',
+          );
         }
       });
 

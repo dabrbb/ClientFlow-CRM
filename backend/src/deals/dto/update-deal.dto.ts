@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { DealStage } from '@prisma/client';
 import { IsEnum, IsString, Length, ValidateIf } from 'class-validator';
 import { IsStorableText } from 'src/common/validation/storable-text.decorator';
+import { Trim } from 'src/common/validation/trim.decorator';
 import { IsDealValue, MAX_DEAL_VALUE } from './deal-value.decorator';
 import { IsExpectedCloseDate } from './expected-close-date.decorator';
 
@@ -13,6 +14,7 @@ export class UpdateDealDto {
     description: 'Required column: cannot be null',
   })
   @ValidateIf((_, value) => value !== undefined)
+  @Trim()
   @IsString()
   @Length(2, 100)
   @IsStorableText()
