@@ -6,12 +6,15 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { AuthService, Tokens } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { AuthTokensResponseDto, RegisterResponseDto } from './dto/auth-response.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RateLimitGuard } from './guards/rate-limit.guard';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
+import { REGISTER_PER_IP } from './rate-limits';
 import { CurrentRefreshUser, CurrentUser } from 'src/common/decorators/current-user.decorator';
 import type { JwtPayload, JwtRefreshPayload } from './interfaces/jwt-payload.interface';
 import { ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
@@ -22,6 +25,7 @@ import { BEARER_AUTH, REFRESH_BEARER_AUTH } from 'src/swagger/setup-swagger';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @UseGuards(RateLimitGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -33,10 +37,14 @@ export class AuthController {
   @ApiOkResponse({ type: AuthTokensResponseDto })
   @ApiError(400)
   @ApiError(401, 'Wrong email or password')
+  @ApiError(429, 'More than 10 attempts in 5 minutes for one email, or 100 from one address')
   async login(@Body() dto: LoginDto): Promise<Tokens> {
     return this.authService.login(dto);
   }
 
+  @UseGuards(RateLimitGuard)
+  @Throttle({ ip: REGISTER_PER_IP })
+  @SkipThrottle({ email: true })
   @Post('register')
   @ApiOperation({
     summary: 'Register a new user',
@@ -47,6 +55,7 @@ export class AuthController {
   @ApiCreatedResponse({ type: RegisterResponseDto })
   @ApiError(400)
   @ApiError(409, 'A user with this email already exists (also when two requests race)')
+  @ApiError(429, 'More than 20 registrations in an hour from one address')
   async register(@Body() dto: RegisterDto): Promise<Tokens> {
     return this.authService.register(dto);
   }

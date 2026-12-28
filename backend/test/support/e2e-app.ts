@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import type { App } from 'supertest/types';
 import { AppModule } from 'src/app.module';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -8,7 +9,7 @@ import { isTestDatabaseName } from './test-database';
 export interface E2eApp {
   app: INestApplication<App>;
   prisma: PrismaService;
-  /** Empties every table and starts the ids from 1 again. */
+  /** Empties every table, starts the ids from 1 again and forgets the counted sign-in attempts. */
   reset: () => Promise<void>;
   close: () => Promise<void>;
 }
@@ -25,6 +26,7 @@ export async function startE2eApp(): Promise<E2eApp> {
   await app.listen(0);
 
   const prisma = app.get(PrismaService);
+  const attempts = app.get<ThrottlerStorageService>(ThrottlerStorage, { strict: false });
 
   // Asks the server itself, on the connection that will empty the tables: the last guard against
   // running on somebody's database.
@@ -44,6 +46,8 @@ export async function startE2eApp(): Promise<E2eApp> {
     app,
     prisma,
     reset: async () => {
+      // Its only public way to forget everything; it goes on counting afterwards.
+      attempts.onApplicationShutdown();
       await prisma.$executeRawUnsafe(truncate);
     },
     close: () => app.close(),

@@ -86,7 +86,7 @@ Every error response has the same shape:
 }
 ```
 
-`message` is a string, or a list of strings when request validation fails (400). The statuses used: 400 (invalid input), 401 (missing or invalid token), 403 (not allowed for your role), 404 (not found, or not visible to you), 409 (conflict with the current state), 413 (request body over 100 KB), 415 (unsupported charset or compression of the body), 500 (unexpected error).
+`message` is a string, or a list of strings when request validation fails (400). The statuses used: 400 (invalid input), 401 (missing or invalid token), 403 (not allowed for your role), 404 (not found, or not visible to you), 409 (conflict with the current state), 429 (too many sign-in or registration attempts), 413 (request body over 100 KB), 415 (unsupported charset or compression of the body), 500 (unexpected error).
 
 ## Access model
 
@@ -393,11 +393,12 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan, done**
 - [x] CI: GitHub Actions on every pull request
+- [x] Limits on sign-in and registration attempts
 - [x] End-to-end tests against a real database, also in CI
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 
 **Next**
-- [ ] Security: HTTP security headers, limits on sign-in attempts, control over who can register, the refresh token in an HttpOnly cookie
+- [ ] Security: HTTP security headers, control over who can register, the refresh token in an HttpOnly cookie
 - [ ] Public demo deployment (after the security work)
 
 ## Author

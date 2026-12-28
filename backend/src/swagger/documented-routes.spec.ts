@@ -15,6 +15,7 @@ import { ActivityController } from 'src/activity/activity.controller';
 import { AppController } from 'src/app.controller';
 import { AuthController } from 'src/auth/auth.controller';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { RateLimitGuard } from 'src/auth/guards/rate-limit.guard';
 import { RefreshTokenGuard } from 'src/auth/guards/refresh-token.guard';
 import { ClientsController } from 'src/clients/clients.controller';
 import { ROLES_KEY } from 'src/common/decorators/roles.decorator';
@@ -224,6 +225,12 @@ describe('documented routes', () => {
       if (limited) {
         expect(Object.keys(responsesOf(controller, handler))).toContain('403');
       }
+    });
+
+    it('documents 429 exactly when the route is limited', () => {
+      const limited = guardsOf(controller, handler).includes(RateLimitGuard);
+
+      expect(Object.keys(responsesOf(controller, handler)).includes('429')).toBe(limited);
     });
 
     it('documents 400 when a path id goes through ParseIdPipe', () => {

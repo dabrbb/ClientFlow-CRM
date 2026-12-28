@@ -64,6 +64,16 @@ describe('validate', () => {
     });
   });
 
+  describe('TRUST_PROXY_HOPS', () => {
+    it.each([undefined, '0', '1', '10'])('accepts %s', (hops) => {
+      expect(() => validate(withEnv({ TRUST_PROXY_HOPS: hops }))).not.toThrow();
+    });
+
+    it.each(['-1', '1.5', '11', 'true', 'loopback'])('rejects %s', (hops) => {
+      expect(errorMessageOf(withEnv({ TRUST_PROXY_HOPS: hops }))).toContain('TRUST_PROXY_HOPS');
+    });
+  });
+
   describe('PORT', () => {
     it.each(['1', '65535'])('accepts %s', (port) => {
       expect(validate(withEnv({ PORT: port })).PORT).toBe(Number(port));

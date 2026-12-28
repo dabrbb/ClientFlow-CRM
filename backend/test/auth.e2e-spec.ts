@@ -100,6 +100,14 @@ describe('Authentication (e2e)', () => {
     });
   });
 
+  it('stops password guessing: even the right password waits', async () => {
+    await register().expect(201);
+    for (let i = 0; i < 10; i++) await login(ANNA.email, `guess-${i}`).expect(401);
+
+    await login().expect(429).expect('Retry-After', /^\d+$/);
+    await login('nobody@example.com').expect(401);
+  });
+
   describe('the refresh session', () => {
     let first: Tokens;
 

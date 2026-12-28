@@ -110,6 +110,13 @@ export class EnvironmentVariables {
   })
   JWT_REFRESH_EXPIRES!: string;
 
+  // See setupTrustProxy.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  TRUST_PROXY_HOPS?: number;
+
   @Validate(CorsOriginsConstraint)
   CORS_ORIGIN?: string;
 }
