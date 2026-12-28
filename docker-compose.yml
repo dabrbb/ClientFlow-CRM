@@ -18,8 +18,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
     ports:
       # Host 5433 -> container 5432 (5432 is often taken by a local PostgreSQL).
-      # Other services reach the database as db:5432 over the compose network.
-      - '5433:5432'
+      # Other services reach the database as db:5432 over the compose network. 127.0.0.1 keeps the
+      # port to this computer: without it Docker listens on every network interface.
+      - '127.0.0.1:5433:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -63,7 +64,8 @@ services:
       # Empty (the default) keeps CORS off; set exact origins such as http://localhost:5173.
       CORS_ORIGIN: ${CORS_ORIGIN:-}
     ports:
-      - '${API_PORT:-3000}:3000'
+      # This computer only, like the database. The web app reaches the API as api:3000.
+      - '127.0.0.1:${API_PORT:-3000}:3000'
     depends_on:
       db:
         condition: service_healthy

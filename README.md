@@ -275,7 +275,7 @@ In production mode both answer **404**. The `.env.example` template sets `NODE_E
 | API | `API_PORT` (default `3000`) | `3000` | If 3000 is taken, set `API_PORT=3100` in `.env` and run `docker compose up -d` |
 | PostgreSQL | `5433` | `5432` | Fixed in `docker-compose.yml`. From the host connect to `localhost:5433`; between containers the API uses `db:5432` |
 
-Docker publishes `5433` on **all** network interfaces, so anyone who can reach your machine can try to connect to the database (the password still protects it). On a shared network, change the mapping in `docker-compose.yml` to `'127.0.0.1:5433:5432'` or stop the stack when you do not need it.
+The API and PostgreSQL are published on `127.0.0.1`, so only this computer can reach them directly. The web app listens on all network interfaces: another device in the same network can open it, and its requests reach the API through nginx.
 
 ### Docker commands
 

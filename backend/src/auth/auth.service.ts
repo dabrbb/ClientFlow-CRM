@@ -12,6 +12,7 @@ import { Role, User } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { LoginDto } from './dto/login.dto';
 import { randomUUID } from 'node:crypto';
+import { PASSWORD_HASH_COST, UNKNOWN_USER_HASH } from './password-hash';
 
 export interface Tokens {
   accessToken: string;
@@ -43,7 +44,7 @@ export class AuthService {
       throw new ConflictException('User with this email already exists');
     }
 
-    const passwordHash = await bcrypt.hash(userDto.password, 12);
+    const passwordHash = await bcrypt.hash(userDto.password, PASSWORD_HASH_COST);
 
     const { name, email } = userDto;
     const user = await this.usersService.createUser({
@@ -134,15 +135,13 @@ export class AuthService {
   private async validateUser(userDto: LoginDto): Promise<User> {
     const user = await this.usersService.getUserByEmail(userDto.email);
 
-    if (!user) {
-      throw new UnauthorizedException({
-        message: 'Your email or password is incorrect',
-      });
-    }
+    // Always one comparison, so an unknown email takes as long as a wrong password.
+    const passwordEquals = await bcrypt.compare(
+      userDto.password,
+      user?.passwordHash ?? UNKNOWN_USER_HASH,
+    );
 
-    const passwordEquals = await bcrypt.compare(userDto.password, user.passwordHash);
-
-    if (!passwordEquals) {
+    if (!user || !passwordEquals) {
       throw new UnauthorizedException({
         message: 'Your email or password is incorrect',
       });
