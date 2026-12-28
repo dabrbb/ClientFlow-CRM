@@ -39,6 +39,10 @@ export type RestoreResult = 'restored' | 'not_archived' | 'not_found';
 // Archived clients are hidden from every query below except the archive ones.
 const notArchived = { deletedAt: null } satisfies Prisma.ClientWhereInput;
 
+// Prisma turns `contains` into ILIKE and leaves %, _ and the backslash in the text as they are, so
+// PostgreSQL would read them as a pattern: a search for "_" would match every client.
+const escapeLike = (text: string): string => text.replace(/[\\%_]/g, '\\$&');
+
 @Injectable()
 export class ClientsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -66,22 +70,24 @@ export class ClientsRepository {
     }
 
     if (search) {
+      const contains = escapeLike(search);
+
       where.OR = [
         {
           name: {
-            contains: search,
+            contains,
             mode: 'insensitive',
           },
         },
         {
           email: {
-            contains: search,
+            contains,
             mode: 'insensitive',
           },
         },
         {
           phone: {
-            contains: search,
+            contains,
             mode: 'insensitive',
           },
         },

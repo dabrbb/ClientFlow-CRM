@@ -111,6 +111,21 @@ describe('ClientsRepository', () => {
       expect(countArgs().where).toEqual({ ...active, OR: searchClause('alex') });
     });
 
+    // Each value is what PostgreSQL must receive to look for the typed text itself.
+    it.each([
+      ['100%', '100\\%'],
+      ['a_b', 'a\\_b'],
+      ['C:\\dir', 'C:\\\\dir'],
+      ['\\%_%', '\\\\\\%\\_\\%'],
+      ["O'Neil (ACME) +34 $&", "O'Neil (ACME) +34 $&"],
+    ])('searches for %j as plain text, not as a pattern', async (typed, sent) => {
+      await repository.findAll({ ...paging, search: typed });
+      await repository.count({ search: typed });
+
+      expect(findManyArgs().where).toEqual({ ...active, OR: searchClause(sent) });
+      expect(countArgs().where).toEqual(findManyArgs().where);
+    });
+
     it('filters by status only', async () => {
       await repository.count({ status: ClientStatus.LOST });
 
