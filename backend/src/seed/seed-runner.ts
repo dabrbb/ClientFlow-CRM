@@ -31,7 +31,7 @@ function logDemoResult(log: SeedLog, demo: SeedDemoResult): void {
   if (demo.managerCount === 0) {
     log.warn(
       'Demo data: no MANAGER users found. The clients that would be managed stay without a ' +
-        'manager (the pool) and the tasks with a deal are left out. Register managers first ' +
+        'manager (the pool) and the tasks with a deal are left out. Invite managers first ' +
         'for the full demo; clients that already exist are not changed by a rerun.',
     );
   } else {

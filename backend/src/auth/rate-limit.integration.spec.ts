@@ -7,7 +7,7 @@ import type { App } from 'supertest/types';
 import { AppModule } from 'src/app.module';
 import { setupTrustProxy } from 'src/config/trust-proxy';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { LOGIN_PER_EMAIL, LOGIN_PER_IP, REGISTER_PER_IP } from './rate-limits';
+import { LOGIN_PER_EMAIL, LOGIN_PER_IP, ACCEPT_PER_IP } from './rate-limits';
 
 // The real AppModule without a database. The requests have no password or name, so they end in a
 // 400 without hashing anything; they are counted all the same, because the limit comes first.
@@ -89,7 +89,7 @@ describe('Rate limits of /auth', () => {
     await repeat(LOGIN_PER_IP.limit, (i) => login(`user${i}@example.com`));
 
     await login('anna@example.com').expect(429);
-    await post('/auth/register', {}).expect(400);
+    await post('/auth/invitation/accept', {}).expect(400);
     await post('/auth/refresh', {}).expect(401);
     await post('/auth/logout', {}).expect(401);
   });
@@ -101,19 +101,21 @@ describe('Rate limits of /auth', () => {
     await login('anna@example.com').expect(429);
   });
 
-  it('limits registrations by address, whatever the emails are', async () => {
-    await repeat(REGISTER_PER_IP.limit, (i) =>
-      post('/auth/register', { email: `user${i}@example.com` }),
+  it('limits accepting invitations by address', async () => {
+    await repeat(ACCEPT_PER_IP.limit, (i) =>
+      post('/auth/invitation/accept', { email: `user${i}@example.com` }),
     );
 
-    const response = await post('/auth/register', { email: 'new@example.com' }).expect(429);
+    const response = await post('/auth/invitation/accept', { email: 'new@example.com' }).expect(
+      429,
+    );
     expect(response.headers['retry-after']).toBe('3600');
     await login('anna@example.com').expect(400);
   });
 
-  it('does not limit registrations by email', async () => {
+  it('does not limit accepting invitations by email', async () => {
     await repeat(LOGIN_PER_EMAIL.limit + 1, () =>
-      post('/auth/register', { email: 'anna@example.com' }),
+      post('/auth/invitation/accept', { email: 'anna@example.com' }),
     );
   });
 
@@ -122,21 +124,21 @@ describe('Rate limits of /auth', () => {
   });
 
   describe('X-Forwarded-For', () => {
-    const register = (forwardedFor: string) => post('/auth/register', {}, forwardedFor);
+    const accept = (forwardedFor: string) => post('/auth/invitation/accept', {}, forwardedFor);
 
     it('is ignored without a proxy, so it cannot be used to get around the limit', async () => {
-      await repeat(REGISTER_PER_IP.limit, (i) => register(`203.0.113.${i}`));
+      await repeat(ACCEPT_PER_IP.limit, (i) => accept(`203.0.113.${i}`));
 
-      await register('203.0.113.200').expect(429);
+      await accept('203.0.113.200').expect(429);
     });
 
     it('names the visitor behind one proxy; what the visitor added to it does not count', async () => {
       await app.close();
       await start('1');
-      await repeat(REGISTER_PER_IP.limit, (i) => register(`198.51.100.${i}, 203.0.113.1`));
+      await repeat(ACCEPT_PER_IP.limit, (i) => accept(`198.51.100.${i}, 203.0.113.1`));
 
-      await register('198.51.100.99, 203.0.113.1').expect(429);
-      await register('203.0.113.2').expect(400);
+      await accept('198.51.100.99, 203.0.113.1').expect(429);
+      await accept('203.0.113.2').expect(400);
     });
 
     it('a blocked address does not use up the attempts of an email', async () => {

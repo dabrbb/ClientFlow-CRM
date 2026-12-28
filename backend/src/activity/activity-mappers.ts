@@ -1,4 +1,4 @@
-import { ClientStatus, DealStage, TaskStatus } from '@prisma/client';
+import { ClientStatus, DealStage, Role, TaskStatus } from '@prisma/client';
 
 import type { ActivityEntity } from './activity-actions';
 import type {
@@ -204,4 +204,18 @@ export const userDisabled: ActivityMapper = (context) => [
 
 export const userEnabled: ActivityMapper = (context) => [
   { action: 'ENABLE', entity: 'User', entityId: paramId(context, 'id') },
+];
+
+// The id only: the response also holds the email and the secret of the link.
+export const invitationCreated: ActivityMapper = (context) => [
+  {
+    action: 'CREATE',
+    entity: 'Invitation',
+    entityId: responseId(context),
+    details: details({ role: asEnum(bodyOf(context).role, Role) }),
+  },
+];
+
+export const invitationRevoked: ActivityMapper = (context) => [
+  { action: 'REVOKE', entity: 'Invitation', entityId: paramId(context, 'id') },
 ];

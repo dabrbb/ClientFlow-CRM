@@ -19,7 +19,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         type: 'http',
         scheme: 'bearer',
         bearerFormat: 'JWT',
-        description: 'Access token from POST /auth/login or /auth/register',
+        description: 'Access token from POST /auth/login or /auth/invitation/accept',
       },
       BEARER_AUTH,
     )

@@ -26,7 +26,7 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 ## What works today
 
 **Authentication**
-- Register, login, logout and token refresh
+- Login, logout and token refresh; accounts are created **by invitation only**: an admin makes a one-time link for an email, and the invited person sets the name and the password
 - Short-lived access token plus a refresh token that is **rotated on every refresh**; only a bcrypt hash of the refresh token's signature is stored, so a database leak does not expose live tokens
 - Roles (`ADMIN`, `MANAGER`) with a custom `@Roles()` decorator and `RolesGuard`
 
@@ -64,7 +64,7 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 
 **Errors**
 - One error format for everything, see [Error format](#error-format)
-- A unique-constraint violation (for example two simultaneous registrations of one email) is a 409 and a missing record a 404; any unexpected failure is a 500 with a generic message, and the details stay in the server log
+- A unique-constraint violation (for example an email that was taken a moment earlier) is a 409 and a missing record a 404; any unexpected failure is a 500 with a generic message, and the details stay in the server log
 - `PATCH` routes reject an empty body and `null` for required fields with 400
 
 **Quality**
@@ -86,7 +86,7 @@ Every error response has the same shape:
 }
 ```
 
-`message` is a string, or a list of strings when request validation fails (400). The statuses used: 400 (invalid input), 401 (missing or invalid token), 403 (not allowed for your role), 404 (not found, or not visible to you), 409 (conflict with the current state), 429 (too many sign-in or registration attempts), 413 (request body over 100 KB), 415 (unsupported charset or compression of the body), 500 (unexpected error).
+`message` is a string, or a list of strings when request validation fails (400). The statuses used: 400 (invalid input), 401 (missing or invalid token), 403 (not allowed for your role), 404 (not found, or not visible to you), 409 (conflict with the current state), 429 (too many attempts), 413 (request body over 100 KB), 415 (unsupported charset or compression of the body), 500 (unexpected error).
 
 ## Access model
 
@@ -113,8 +113,9 @@ Controllers only handle HTTP and validation, services hold the business rules (f
 
 ```
 backend/src
-├── auth/        # login, register, refresh, JWT strategies and guards
-├── users/       # current user, colleague list, user list (admin only)
+├── auth/        # login, accepting an invitation, refresh, JWT strategies and guards
+├── users/       # current user, colleague list, user list and disabling (admin only)
+├── invitations/ # one-time invitations (admin only)
 ├── clients/
 ├── deals/
 ├── tasks/
@@ -149,12 +150,13 @@ erDiagram
 
 The full, always current description of every route (request and response schemas, error statuses) is in Swagger UI at `/api/docs`. The table below is a summary.
 
-`GET /`, `POST /auth/register` and `POST /auth/login` are public. `POST /auth/refresh` takes the **refresh** token in `Authorization: Bearer <token>`; every other route takes the **access** token the same way.
+`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token in `Authorization: Bearer <token>`; every other route takes the **access** token the same way.
 
 | Method | Route | Description |
 |---|---|---|
 | GET | `/` | Health check: name, status and version |
-| POST | `/auth/register` | Create an account (role `MANAGER`), returns tokens and the user |
+| POST | `/auth/invitation/check` | Whom an invitation is for (the secret goes in the body) |
+| POST | `/auth/invitation/accept` | Create the account of an invitation, returns tokens and the user |
 | POST | `/auth/login` | Log in, returns tokens |
 | POST | `/auth/refresh` | Exchange a refresh token for a new pair |
 | POST | `/auth/logout` | End the refresh session (send the access token) |
@@ -163,6 +165,9 @@ The full, always current description of every route (request and response schema
 | GET | `/users` | All users with full data (**ADMIN** only) |
 | POST | `/users/:id/disable` | Disable a user (**ADMIN** only): no sign-in, and their tokens stop working at once |
 | POST | `/users/:id/enable` | Enable a disabled user again (**ADMIN** only) |
+| POST | `/invitations` | Invite a person: email and role (**ADMIN** only); the secret of the link is shown once |
+| GET | `/invitations` | Open invitations (**ADMIN** only) |
+| DELETE | `/invitations/:id` | Revoke an invitation (**ADMIN** only) |
 | POST | `/clients` | Create a client (**ADMIN** only), it lands in the pool |
 | GET | `/clients` | Your clients (an admin: all): `page`, `limit`, `search`, `status`, `createdAfter`, `managerId`, `sort`, `order` |
 | GET | `/clients/pool` | Clients nobody works with yet (short card): `page`, `limit` |
@@ -258,7 +263,7 @@ Remove-Item Env:SEED_ADMIN_PASSWORD
 
 `-e NAME` without a value takes the value from your shell, so the password never appears in the command line. `-e NODE_ENV=development` is needed because the seed refuses to run when `NODE_ENV` is `production`, which is the default of the Compose setup; the rules for production are in the [seed reference](backend/README.md#seed). The database container must be running (`docker compose up -d` first). Sign in as that admin at http://localhost:8080, or with `POST /auth/login`.
 
-**4. (Optional) Add demo data.** Register a few managers first (the web app has no sign-up screen: use `POST /auth/register`, for example through [Swagger](#swagger)), then rerun the same command with `-e SEED_DEMO=true`. The demo creates 8 sample clients with deals, tasks and notes. The order of steps, what is created for 0 to 3 managers, how reruns behave and how to remove the demo data are described in the [seed reference](backend/README.md#seed).
+**4. (Optional) Add demo data.** Invite a few managers first (the web app has no screen for it yet: use `POST /invitations` and `POST /auth/invitation/accept`, for example through [Swagger](#swagger)), then rerun the same command with `-e SEED_DEMO=true`. The demo creates 8 sample clients with deals, tasks and notes. The order of steps, what is created for 0 to 3 managers, how reruns behave and how to remove the demo data are described in the [seed reference](backend/README.md#seed).
 
 ### Swagger
 
@@ -395,14 +400,15 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan, done**
 - [x] CI: GitHub Actions on every pull request
-- [x] Limits on sign-in and registration attempts
+- [x] Limits on sign-in attempts
 - [x] HTTP security headers for the API and the web app
-- [x] Disabling users
+- [x] Disabling users, and accounts by invitation only (API)
 - [x] End-to-end tests against a real database, also in CI
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 
 **Next**
-- [ ] Security: control over who can register, the refresh token in an HttpOnly cookie
+- [ ] The screens for invitations and for disabling users
+- [ ] Security: the refresh token in an HttpOnly cookie
 - [ ] Public demo deployment (after the security work)
 
 ## Author

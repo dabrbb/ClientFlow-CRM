@@ -24,12 +24,6 @@ export class UsersRepository {
     });
   }
 
-  async create(data: Prisma.UserCreateInput): Promise<User> {
-    return this.prisma.user.create({
-      data,
-    });
-  }
-
   async updateRefreshToken(userId: number, hashedRefreshToken: string | null): Promise<User> {
     return this.prisma.user.update({
       where: { id: userId },

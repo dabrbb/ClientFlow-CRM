@@ -45,7 +45,7 @@ describe('ensureAdmin', () => {
       expect(await bcrypt.compare(ADMIN.password, data.passwordHash)).toBe(true);
     });
 
-    it('hashes with cost 12, like AuthService.register', async () => {
+    it('hashes with cost 12, like AuthService.acceptInvitation', async () => {
       await ensureAdmin(prisma, ADMIN);
 
       const { data } = create.mock.calls[0][0];
@@ -105,7 +105,7 @@ describe('ensureAdmin', () => {
       expect(findUnique).toHaveBeenCalledTimes(2);
     });
 
-    it('reports the role the winner really has (a registration may have won as MANAGER)', async () => {
+    it('reports the role the winner really has (an invitation may have won as MANAGER)', async () => {
       findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ role: Role.MANAGER });
       create.mockRejectedValue(uniqueViolation());
 

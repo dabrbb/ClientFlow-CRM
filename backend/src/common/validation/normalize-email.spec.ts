@@ -1,6 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import { LoginDto } from 'src/auth/dto/login.dto';
-import { RegisterDto } from 'src/auth/dto/register.dto';
+import { CreateInvitationDto } from 'src/invitations/dto/create-invitation.dto';
 import { normalizeEmail } from './normalize-email';
 
 describe('normalizeEmail', () => {
@@ -27,7 +27,7 @@ describe('normalizeEmail', () => {
 });
 
 describe.each([
-  ['RegisterDto', RegisterDto, { name: 'Anna', password: 'Secret123' }],
+  ['CreateInvitationDto', CreateInvitationDto, { role: 'MANAGER' }],
   ['LoginDto', LoginDto, { password: 'Secret123' }],
 ])('%s email', (_name, metatype, rest) => {
   // Same options as the global pipe in main.ts.

@@ -44,7 +44,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/register": {
+    "/auth/invitation/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -54,10 +54,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Register a new user
-         * @description Creates a user with the MANAGER role and signs them in. There is no API to create an admin: an admin is promoted directly in the database.
+         * Look at an invitation
+         * @description For the page of the link: whom it is for. Changes nothing.
          */
-        post: operations["AuthController_register"];
+        post: operations["AuthController_checkInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/invitation/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account from an invitation
+         * @description The email and the role come from the invitation. Signs the new user in. The link works once. An admin invites with POST /invitations; the first admin comes from the seed.
+         */
+        post: operations["AuthController_acceptInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -196,6 +216,47 @@ export interface paths {
          */
         post: operations["UsersController_enableUser"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List open invitations (admin only)
+         * @description Neither used nor revoked, newest first; expired ones are included.
+         */
+        get: operations["InvitationsController_findOpen"];
+        put?: never;
+        /**
+         * Invite a person (admin only)
+         * @description Returns the secret of a link that works once, for 7 days and only for this email. No email is sent: pass the link on yourself. An earlier open invitation of the same email stops working.
+         */
+        post: operations["InvitationsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an invitation (admin only) */
+        delete: operations["InvitationsController_revoke"];
         options?: never;
         head?: never;
         patch?: never;
@@ -632,20 +693,31 @@ export interface components {
              */
             timestamp: string;
         };
-        RegisterDto: {
-            /** @example Anna Petrova */
-            name: string;
+        InvitationTokenDto: {
+            /** @description The secret of the invitation link */
+            token: string;
+        };
+        /** @enum {string} */
+        Role: "ADMIN" | "MANAGER";
+        InvitationInfoDto: {
             /**
              * Format: email
              * @example anna@example.com
              */
             email: string;
+            role: components["schemas"]["Role"];
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        AcceptInvitationDto: {
+            /** @description The secret of the invitation link */
+            token: string;
+            /** @example Anna Petrova */
+            name: string;
             /** @example secret123 */
             password: string;
         };
-        /** @enum {string} */
-        Role: "ADMIN" | "MANAGER";
-        RegisteredUserDto: {
+        NewUserDto: {
             /** @example 12 */
             id: number;
             /** @example anna@example.com */
@@ -654,12 +726,12 @@ export interface components {
             name: string;
             role: components["schemas"]["Role"];
         };
-        RegisterResponseDto: {
+        AcceptInvitationResponseDto: {
             /** @description Short-lived JWT for the Authorization header of every request */
             accessToken: string;
             /** @description Long-lived JWT, accepted only by POST /auth/refresh. One refresh session per user: signing in again or refreshing invalidates the previous refresh token. */
             refreshToken: string;
-            user: components["schemas"]["RegisteredUserDto"];
+            user: components["schemas"]["NewUserDto"];
         };
         UserResponseDto: {
             /** @example 12 */
@@ -686,6 +758,59 @@ export interface components {
             /** @example Anna Petrova */
             name: string;
             role: components["schemas"]["Role"];
+        };
+        CreateInvitationDto: {
+            /**
+             * Format: email
+             * @example anna@example.com
+             */
+            email: string;
+            /** @default MANAGER */
+            role: components["schemas"]["Role"];
+        };
+        InvitationAuthorDto: {
+            /** @example 1 */
+            id: number;
+            /** @example Admin */
+            name: string;
+        };
+        CreatedInvitationResponseDto: {
+            /** @example 4 */
+            id: number;
+            /**
+             * Format: email
+             * @example anna@example.com
+             */
+            email: string;
+            role: components["schemas"]["Role"];
+            /**
+             * Format: date-time
+             * @description After this moment the link does not work
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: components["schemas"]["InvitationAuthorDto"];
+            /** @description The secret of the link. Shown only in this answer: the database keeps its hash. Whoever has it can create the account, so give it only to the invited person. */
+            token: string;
+        };
+        InvitationResponseDto: {
+            /** @example 4 */
+            id: number;
+            /**
+             * Format: email
+             * @example anna@example.com
+             */
+            email: string;
+            role: components["schemas"]["Role"];
+            /**
+             * Format: date-time
+             * @description After this moment the link does not work
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: components["schemas"]["InvitationAuthorDto"];
         };
         CreateClientDto: {
             /** @example Acme Ltd */
@@ -1036,12 +1161,12 @@ export interface components {
              * @example CHANGE_STAGE
              * @enum {string}
              */
-            action: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER" | "DISABLE" | "ENABLE";
+            action: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER" | "DISABLE" | "ENABLE" | "REVOKE";
             /**
              * @example Deal
              * @enum {string}
              */
-            entity: "Client" | "Deal" | "Task" | "Note" | "User";
+            entity: "Client" | "Deal" | "Task" | "Note" | "User" | "Invitation";
             /** @example 8 */
             entityId: number;
             /**
@@ -1073,12 +1198,18 @@ export type HealthResponseDto = components['schemas']['HealthResponseDto'];
 export type LoginDto = components['schemas']['LoginDto'];
 export type AuthTokensResponseDto = components['schemas']['AuthTokensResponseDto'];
 export type ErrorResponseDto = components['schemas']['ErrorResponseDto'];
-export type RegisterDto = components['schemas']['RegisterDto'];
+export type InvitationTokenDto = components['schemas']['InvitationTokenDto'];
 export type Role = components['schemas']['Role'];
-export type RegisteredUserDto = components['schemas']['RegisteredUserDto'];
-export type RegisterResponseDto = components['schemas']['RegisterResponseDto'];
+export type InvitationInfoDto = components['schemas']['InvitationInfoDto'];
+export type AcceptInvitationDto = components['schemas']['AcceptInvitationDto'];
+export type NewUserDto = components['schemas']['NewUserDto'];
+export type AcceptInvitationResponseDto = components['schemas']['AcceptInvitationResponseDto'];
 export type UserResponseDto = components['schemas']['UserResponseDto'];
 export type ColleagueResponseDto = components['schemas']['ColleagueResponseDto'];
+export type CreateInvitationDto = components['schemas']['CreateInvitationDto'];
+export type InvitationAuthorDto = components['schemas']['InvitationAuthorDto'];
+export type CreatedInvitationResponseDto = components['schemas']['CreatedInvitationResponseDto'];
+export type InvitationResponseDto = components['schemas']['InvitationResponseDto'];
 export type CreateClientDto = components['schemas']['CreateClientDto'];
 export type ClientStatus = components['schemas']['ClientStatus'];
 export type ClientResponseDto = components['schemas']['ClientResponseDto'];
@@ -1189,7 +1320,7 @@ export interface operations {
             };
         };
     };
-    AuthController_register: {
+    AuthController_checkInvitation: {
         parameters: {
             query?: never;
             header?: never;
@@ -1198,16 +1329,16 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RegisterDto"];
+                "application/json": components["schemas"]["InvitationTokenDto"];
             };
         };
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegisterResponseDto"];
+                    "application/json": components["schemas"]["InvitationInfoDto"];
                 };
             };
             /** @description Invalid request: a body, query or path value failed validation */
@@ -1219,7 +1350,66 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description A user with this email already exists (also when two requests race) */
+            /** @description The link is wrong, expired, used or revoked */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description More than 100 requests in 5 minutes from one address */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvitationDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptInvitationResponseDto"];
+                };
+            };
+            /** @description Invalid request: a body, query or path value failed validation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The link is wrong, expired, used or revoked */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A user with this email already exists */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1228,7 +1418,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description More than 20 registrations in an hour from one address */
+            /** @description More than 20 attempts in an hour from one address */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1539,6 +1729,158 @@ export interface operations {
             };
             /** @description The user is not disabled */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InvitationsController_findOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponseDto"][];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The signed-in user does not have the required role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InvitationsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInvitationDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedInvitationResponseDto"];
+                };
+            };
+            /** @description Invalid request: a body, query or path value failed validation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The signed-in user does not have the required role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description A user with this email already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InvitationsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link no longer works */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: a body, query or path value failed validation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The signed-in user does not have the required role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description No such invitation, or it was already used or revoked */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2896,10 +3238,10 @@ export interface operations {
             query?: {
                 page?: number;
                 limit?: number;
-                entity?: "Client" | "Deal" | "Task" | "Note" | "User";
+                entity?: "Client" | "Deal" | "Task" | "Note" | "User" | "Invitation";
                 /** @description Id of the changed record */
                 entityId?: number;
-                action?: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER" | "DISABLE" | "ENABLE";
+                action?: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER" | "DISABLE" | "ENABLE" | "REVOKE";
                 /** @description Id of the user who made the change */
                 userId?: number;
                 /** @description Inclusive (createdAt >= value). YYYY-MM-DD (UTC midnight) or an ISO 8601 date-time ending with Z or an offset such as +03:00 (encode the plus sign as %2B in a URL). */
@@ -2961,11 +3303,11 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const pathsClientsGetParametersQuerySortValues: ReadonlyArray<FlattenedDeepRequired<paths>["/clients"]["get"]["parameters"]["query"]["sort"]> = ["name", "createdAt"];
 export const pathsClientsGetParametersQueryOrderValues: ReadonlyArray<FlattenedDeepRequired<paths>["/clients"]["get"]["parameters"]["query"]["order"]> = ["asc", "desc"];
-export const pathsActivityGetParametersQueryEntityValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["entity"]> = ["Client", "Deal", "Task", "Note", "User"];
-export const pathsActivityGetParametersQueryActionValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER", "DISABLE", "ENABLE"];
+export const pathsActivityGetParametersQueryEntityValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["entity"]> = ["Client", "Deal", "Task", "Note", "User", "Invitation"];
+export const pathsActivityGetParametersQueryActionValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER", "DISABLE", "ENABLE", "REVOKE"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["ADMIN", "MANAGER"];
 export const clientStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ClientStatus"]> = ["LEAD", "ACTIVE", "INACTIVE", "LOST"];
 export const dealStageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DealStage"]> = ["NEW", "QUALIFICATION", "NEGOTIATION", "WON", "LOST"];
 export const taskStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TaskStatus"]> = ["TODO", "IN_PROGRESS", "DONE", "CANCELLED"];
-export const activityResponseDtoActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER", "DISABLE", "ENABLE"];
-export const activityResponseDtoEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["entity"]> = ["Client", "Deal", "Task", "Note", "User"];
+export const activityResponseDtoActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER", "DISABLE", "ENABLE", "REVOKE"];
+export const activityResponseDtoEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["entity"]> = ["Client", "Deal", "Task", "Note", "User", "Invitation"];

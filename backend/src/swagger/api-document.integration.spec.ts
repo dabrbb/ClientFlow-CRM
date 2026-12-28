@@ -91,13 +91,18 @@ describe('OpenAPI document of the real controllers', () => {
       }
     });
 
-    it('covers all 37 routes', () => {
-      expect(operations()).toHaveLength(37);
+    it('covers all 41 routes', () => {
+      expect(operations()).toHaveLength(41);
     });
   });
 
   describe('security', () => {
-    const publicRoutes = ['GET /', 'POST /auth/login', 'POST /auth/register'];
+    const publicRoutes = [
+      'GET /',
+      'POST /auth/login',
+      'POST /auth/invitation/check',
+      'POST /auth/invitation/accept',
+    ];
 
     it.each(publicRoutes)('%s needs no token (no security scheme)', (key) => {
       expect(op(key).security).toBeUndefined();
@@ -113,7 +118,7 @@ describe('OpenAPI document of the real controllers', () => {
         ([key]) => ![...publicRoutes, 'POST /auth/refresh'].includes(key),
       );
 
-      expect(protectedRoutes).toHaveLength(33);
+      expect(protectedRoutes).toHaveLength(36);
       for (const [key, operation] of protectedRoutes) {
         expect({ key, security: operation.security }).toEqual({ key, security: [{ bearer: [] }] });
         expect({ key, has401: '401' in operation.responses }).toEqual({ key, has401: true });
@@ -143,7 +148,8 @@ describe('OpenAPI document of the real controllers', () => {
 
   describe('request bodies', () => {
     it.each([
-      ['POST /auth/register', 'RegisterDto'],
+      ['POST /auth/invitation/accept', 'AcceptInvitationDto'],
+      ['POST /invitations', 'CreateInvitationDto'],
       ['POST /auth/login', 'LoginDto'],
       ['POST /clients', 'CreateClientDto'],
       ['PATCH /clients/{id}', 'UpdateClientDto'],
@@ -182,7 +188,8 @@ describe('OpenAPI document of the real controllers', () => {
       ['GET /deals/{dealId}/notes', 'NoteResponseDto'],
       ['GET /dashboard', 'DashboardResponseDto'],
       ['GET /activity', 'ActivityListResponseDto'],
-      ['POST /auth/register', 'RegisterResponseDto'],
+      ['POST /auth/invitation/accept', 'AcceptInvitationResponseDto'],
+      ['POST /invitations', 'CreatedInvitationResponseDto'],
       ['POST /auth/login', 'AuthTokensResponseDto'],
     ])('%s returns %s', (key, dto) => {
       expect(successRef(key)).toBe(ref(dto));
@@ -264,9 +271,12 @@ describe('OpenAPI document of the real controllers', () => {
         'ClientResponseDto', // the contact of a client
         'ClientShortDto', // the same contact, inside a deal
         'CreateClientDto',
+        'CreateInvitationDto', // admin only
+        'CreatedInvitationResponseDto', // admin only
+        'InvitationInfoDto', // the holder of the link
+        'InvitationResponseDto', // admin only
         'LoginDto',
-        'RegisterDto',
-        'RegisteredUserDto', // the caller
+        'NewUserDto', // the caller
         'UpdateClientDto',
         'UserResponseDto', // the caller, or GET /users, admin only
       ]);

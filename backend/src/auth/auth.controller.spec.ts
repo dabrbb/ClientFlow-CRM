@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { Role } from '@prisma/client';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { InvitationsService } from 'src/invitations/invitations.service';
 import { AuthController } from './auth.controller';
 import { RATE_LIMITS } from './rate-limits';
 import { AuthService, Tokens } from './auth.service';
@@ -23,7 +24,10 @@ describe('AuthController', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ThrottlerModule.forRoot(RATE_LIMITS)],
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: authService }],
+      providers: [
+        { provide: AuthService, useValue: authService },
+        { provide: InvitationsService, useValue: {} },
+      ],
     }).compile();
 
     controller = moduleRef.get(AuthController);

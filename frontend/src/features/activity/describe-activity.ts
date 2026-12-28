@@ -17,6 +17,7 @@ const VERBS: Record<Activity['action'], string> = {
   REMOVE_MANAGER: 'removed a manager from',
   DISABLE: 'disabled',
   ENABLE: 'enabled',
+  REVOKE: 'revoked',
 };
 
 function label<K extends string>(labels: Record<K, string>, value: unknown): string | undefined {

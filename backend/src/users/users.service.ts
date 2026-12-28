@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Colleague, Identity, UsersRepository } from './users.repository';
-import { Prisma, User } from '@prisma/client';
+import { User } from '@prisma/client';
 
 @Injectable()
 export class UsersService {
@@ -23,10 +23,6 @@ export class UsersService {
     }
 
     return user;
-  }
-
-  async createUser(data: Prisma.UserCreateInput): Promise<User> {
-    return this.usersRepository.create(data);
   }
 
   async updateRefreshToken(userId: number, hashedRefreshToken: string | null): Promise<User> {
