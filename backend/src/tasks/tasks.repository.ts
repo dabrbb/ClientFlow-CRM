@@ -8,7 +8,6 @@ export type TaskWithRelations = Prisma.TaskGetPayload<{
       select: {
         id: true;
         name: true;
-        email: true;
         role: true;
       };
     };
@@ -39,7 +38,6 @@ const relations = {
     select: {
       id: true,
       name: true,
-      email: true,
       role: true,
     },
   },

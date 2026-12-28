@@ -117,7 +117,9 @@ const aTask: Task = {
   dealId: 8,
 };
 
-const people = { id: 2, name: 'Anna', email: 'anna@example.com', role: Role.MANAGER };
+const colleague = { id: 2, name: 'Anna', role: Role.MANAGER };
+// Only the activity log, which is for admins, adds the email.
+const userWithEmail = { ...colleague, email: 'anna@example.com' };
 
 describe('The documented contract against the real code', () => {
   let app: INestApplication<App>;
@@ -234,7 +236,7 @@ describe('The documented contract against the real code', () => {
       ['TaskCreatedResponseDto', new TaskCreatedResponseDto(aTask)],
       [
         'ClientManagerResponseDto',
-        new ClientManagerResponseDto({ assignedAt: aDate, user: people } as never),
+        new ClientManagerResponseDto({ assignedAt: aDate, user: colleague } as never),
       ],
       [
         'DealResponseDto',
@@ -254,7 +256,7 @@ describe('The documented contract against the real code', () => {
         'TaskResponseDto',
         new TaskResponseDto({
           ...aTask,
-          assignee: people,
+          assignee: colleague,
           deal: { id: 8, title: 'Deal', stage: DealStage.NEW, value: null },
         }),
       ],
@@ -267,7 +269,7 @@ describe('The documented contract against the real code', () => {
           updatedAt: aDate,
           authorId: 2,
           dealId: 8,
-          author: people,
+          author: colleague,
         }),
       ],
       [
@@ -280,7 +282,7 @@ describe('The documented contract against the real code', () => {
           details: null,
           createdAt: aDate,
           userId: 2,
-          user: people,
+          user: userWithEmail,
         }),
       ],
       ['ClientsPageResponseDto', new ClientsPageResponseDto([], 1, 10, 0)],
@@ -291,10 +293,10 @@ describe('The documented contract against the real code', () => {
     });
 
     it('the nested objects list the keys too', () => {
-      expect(schemaKeys('TaskAssigneeDto')).toEqual(keysOf(people));
+      expect(schemaKeys('TaskAssigneeDto')).toEqual(keysOf(colleague));
       expect(schemaKeys('TaskDealDto')).toEqual(['id', 'stage', 'title', 'value']);
-      expect(schemaKeys('NoteAuthorDto')).toEqual(keysOf(people));
-      expect(schemaKeys('ActivityUserDto')).toEqual(keysOf(people));
+      expect(schemaKeys('NoteAuthorDto')).toEqual(keysOf(colleague));
+      expect(schemaKeys('ActivityUserDto')).toEqual(keysOf(userWithEmail));
       expect(schemaKeys('PageMetaDto')).toEqual(
         keysOf(new ClientsPageResponseDto([], 1, 10, 0).meta),
       );

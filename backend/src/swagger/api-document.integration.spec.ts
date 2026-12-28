@@ -254,6 +254,24 @@ describe('OpenAPI document of the real controllers', () => {
       );
     });
 
+    // A user's email is also their login, so a manager must not get a colleague's. A new schema with an
+    // email has to be added here on purpose.
+    it('has an email only where it is the caller, a client contact or an admin-only answer', () => {
+      const withEmail = Object.keys(schemas()).filter((name) => schemas()[name].properties?.email);
+
+      expect(withEmail.sort()).toEqual([
+        'ActivityUserDto', // GET /activity, admin only
+        'ClientResponseDto', // the contact of a client
+        'ClientShortDto', // the same contact, inside a deal
+        'CreateClientDto',
+        'LoginDto',
+        'RegisterDto',
+        'RegisteredUserDto', // the caller
+        'UpdateClientDto',
+        'UserResponseDto', // the caller, or GET /users, admin only
+      ]);
+    });
+
     it('marks nullable columns as nullable and required ones as not', () => {
       const client = schemas().ClientResponseDto.properties ?? {};
       expect(client.email.nullable).toBe(true);

@@ -15,7 +15,7 @@ describe('TasksRepository', () => {
   };
 
   const relations = {
-    assignee: { select: { id: true, name: true, email: true, role: true } },
+    assignee: { select: { id: true, name: true, role: true } },
     deal: { select: { id: true, title: true, stage: true, value: true } },
   };
 

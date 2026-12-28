@@ -11,9 +11,6 @@ export class TaskAssigneeDto {
   @ApiProperty({ example: 'Anna Petrova' })
   name!: string;
 
-  @ApiProperty({ format: 'email' })
-  email!: string;
-
   @ApiProperty({ enum: Role, enumName: 'Role' })
   role!: Role;
 }
@@ -58,7 +55,6 @@ export class TaskResponseDto {
   assignee: {
     id: number;
     name: string;
-    email: string;
     role: Role;
   };
 

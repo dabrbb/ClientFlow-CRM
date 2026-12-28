@@ -17,7 +17,7 @@ describe('NotesService', () => {
     updatedAt: new Date(0),
     authorId: 2,
     dealId: 7,
-    author: { id: 2, name: 'Author', email: 'author@example.com', role: Role.MANAGER },
+    author: { id: 2, name: 'Author', role: Role.MANAGER },
   };
 
   let service: NotesService;

@@ -23,18 +23,17 @@ const html = (resource: Partial<Props['resource']>, params: Partial<TasksPagePar
 const website = { id: 7, title: 'Website', stage: 'NEW' as const, value: null };
 
 describe('TasksContent', () => {
-  it('shows the title, description, status and a link to the deal, never an email', () => {
+  it('shows the title, description, status and a link to the deal', () => {
     const out = html({
       data: [task({ title: 'Call', description: 'Ask <b>price</b>', deal: website })],
     });
     for (const text of ['Call', 'Ask &lt;b&gt;', 'To do', 'href="/deals/7"', 'Website']) {
       expect(out).toContain(text);
     }
-    expect(out).not.toContain('@example.com');
   });
 
   it('names the assignee only among all tasks, and marks me', () => {
-    const boris = { id: 2, name: 'Boris', email: 'b@example.com', role: 'MANAGER' as const };
+    const boris = { id: 2, name: 'Boris', role: 'MANAGER' as const };
     const data = [task(), task({ id: 2, assignee: boris })];
     expect(html({ data })).not.toContain('Boris');
     const all = html({ data }, { scope: 'all' });
