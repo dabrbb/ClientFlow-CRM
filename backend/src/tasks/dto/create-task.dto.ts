@@ -11,21 +11,21 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { INT4_MAX } from 'src/common/validation/int4';
-import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsStorableText } from 'src/common/validation/storable-text.decorator';
 import { IsDueDate } from './due-date.decorator';
 
 export class CreateTaskDto {
   @ApiProperty({ minLength: 2, maxLength: 100, example: 'Call the client' })
   @IsString()
   @Length(2, 100)
-  @NoNullCharacter()
+  @IsStorableText()
   title!: string;
 
   @ApiPropertyOptional({ minLength: 2, maxLength: 1000 })
   @IsOptional()
   @IsString()
   @Length(2, 1000)
-  @NoNullCharacter()
+  @IsStorableText()
   description?: string;
 
   // status and dealId may be left out, but an explicit null is rejected; IsOptional would let it

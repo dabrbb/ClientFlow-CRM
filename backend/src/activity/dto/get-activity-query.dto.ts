@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsISO8601, IsOptional, Matches, Max, Min } from 'class-validator';
 import { DATE_OR_INSTANT } from 'src/common/validation/date-or-instant';
 import { INT4_MAX } from 'src/common/validation/int4';
+import { IsUntilYear9999 } from 'src/common/validation/until-year-9999.decorator';
 import { ACTIVITY_ACTIONS, ACTIVITY_ENTITIES } from '../activity-actions';
 import type { ActivityAction, ActivityEntity } from '../activity-actions';
 
@@ -71,6 +72,7 @@ export class GetActivityQueryDto {
   @IsOptional()
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(DATE_OR_INSTANT, { message: `createdAfter ${DATE_MESSAGE}` })
+  @IsUntilYear9999()
   createdAfter?: string;
 
   // Exclusive: createdAt < createdBefore.
@@ -80,5 +82,6 @@ export class GetActivityQueryDto {
   @IsOptional()
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(DATE_OR_INSTANT, { message: `createdBefore ${DATE_MESSAGE}` })
+  @IsUntilYear9999()
   createdBefore?: string;
 }

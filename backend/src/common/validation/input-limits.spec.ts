@@ -13,8 +13,8 @@ import { NoteContentDto } from 'src/notes/dto/note-content.dto';
 import { CreateTaskDto } from 'src/tasks/dto/create-task.dto';
 import { UpdateTaskDto } from 'src/tasks/dto/update-task.dto';
 
-// Values the database cannot take (an integer above int4, the NUL character) must be a 400 from the
-// DTO, on every field. documented-routes.spec.ts fails when a new field is left without the rule.
+// Values the database cannot take (an integer above int4, the NUL character, broken Unicode, a moment
+// after the year 9999) must be a 400 from the DTO, on every field. documented-routes.spec.ts fails when a new field is left without the rule.
 
 // Same options as the global pipe in main.ts.
 const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
@@ -94,7 +94,7 @@ describe('ids and pages', () => {
   });
 });
 
-describe('the NUL character', () => {
+describe('text the database cannot hold', () => {
   const fields: [string, Type, string, Fields][] = [
     ['RegisterDto', RegisterDto, 'name', USER],
     ['CreateClientDto', CreateClientDto, 'name', {}],
@@ -121,40 +121,79 @@ describe('the NUL character', () => {
       },
     );
 
+    // Half of a surrogate pair: the first half, the second one, and the two in the wrong order.
+    it.each(['abc\ud800def', 'abcdef\udc00', 'abc\ude00\ud83ddef'])(
+      `${field} rejects the broken Unicode in %j`,
+      async (value) => {
+        expect(await messagesFor(dto, { ...rest, [field]: value })).toEqual([
+          `${field} must not contain broken Unicode characters`,
+        ]);
+      },
+    );
+
     // The escaped text \u0000 is six ordinary characters, not the NUL character.
-    it.each(['Привет, мир', 'smile 😀 ok', 'line one\nline two\ttab', 'a \\u0000 b'])(
+    it.each(['Привет, мир', 'smile 😀 ok', '👩‍👩‍👧 𝒜 é', 'line one\nline two\ttab', 'a \\u0000 b'])(
       `${field} keeps %j unchanged`,
       async (value) => {
         await expect(parse(dto, { ...rest, [field]: value })).resolves.toHaveProperty(field, value);
       },
     );
 
-    it(`${field} does not mention NUL for a value that is not a string`, async () => {
+    it(`${field} says nothing about characters for a value that is not a string`, async () => {
       const messages = await messagesFor(dto, { ...rest, [field]: 5 });
 
       expect(messages).toContain(`${field} must be a string`);
-      expect(JSON.stringify(messages)).not.toContain('NUL');
+      expect(JSON.stringify(messages)).not.toContain('must not contain');
     });
   });
 
-  it('is refused in an email by the email rule itself', async () => {
-    const email = 'a\0b@example.com';
-
-    for (const [dto, rest] of [
-      [RegisterDto, USER],
-      [LoginDto, USER],
-      [CreateClientDto, { name: 'Acme' }],
-      [UpdateClientDto, {}],
-    ] as [Type, Fields][]) {
-      expect(await messagesFor(dto, { ...rest, name: undefined, email })).toContain(
-        'email must be an email',
-      );
-    }
-  });
+  it.each(['a\0b@example.com', 'a\ud800b@example.com', 'ab@exam\udc00ple.com'])(
+    'is refused in the email %j by the email rule itself',
+    async (email) => {
+      for (const [dto, rest] of [
+        [RegisterDto, USER],
+        [LoginDto, USER],
+        [CreateClientDto, { name: 'Acme' }],
+        [UpdateClientDto, {}],
+      ] as [Type, Fields][]) {
+        expect(await messagesFor(dto, { ...rest, name: undefined, email })).toContain(
+          'email must be an email',
+        );
+      }
+    },
+  );
 
   it('is left alone in a password, which is only ever stored as a hash', async () => {
     const password = 'secret\x00123';
 
     await expect(parse(RegisterDto, { ...USER, password })).resolves.toMatchObject({ password });
+  });
+});
+
+describe('the last year of a date-time', () => {
+  const fields: [string, Type, string, Fields][] = [
+    ['GetClientsQueryDto', GetClientsQueryDto, 'createdAfter', {}],
+    ['GetActivityQueryDto', GetActivityQueryDto, 'createdAfter', {}],
+    ['GetActivityQueryDto', GetActivityQueryDto, 'createdBefore', {}],
+    ['CreateTaskDto', CreateTaskDto, 'dueDate', TASK],
+    ['UpdateTaskDto', UpdateTaskDto, 'dueDate', {}],
+  ];
+
+  describe.each(fields)('%s', (_name, dto, field, rest) => {
+    it.each(['9999-12-31', '9999-12-31T23:59:59.999Z', '9999-12-31T23:59:00+01:00'])(
+      `${field} accepts %s`,
+      async (value) => {
+        await expect(parse(dto, { ...rest, [field]: value })).resolves.toHaveProperty(field, value);
+      },
+    );
+
+    it.each(['9999-12-31T23:59:00-01:00', '9999-12-31T23:59:59-00:01'])(
+      `${field} rejects %s, which is the year 10000 in UTC`,
+      async (value) => {
+        expect(await messagesFor(dto, { ...rest, [field]: value })).toEqual([
+          `${field} must not be later than the year 9999 in UTC`,
+        ]);
+      },
+    );
   });
 });

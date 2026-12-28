@@ -1,7 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ClientStatus } from '@prisma/client';
-import { IsEmail, IsEnum, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
-import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsEnum, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { IsEmailAddress } from 'src/common/validation/email-address.decorator';
+import { IsStorableText } from 'src/common/validation/storable-text.decorator';
 
 export class UpdateClientDto {
   // ValidateIf instead of IsOptional: name and status are required columns, so null must be a 400.
@@ -14,7 +15,7 @@ export class UpdateClientDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
-  @NoNullCharacter()
+  @IsStorableText()
   name?: string;
 
   @ApiPropertyOptional({
@@ -24,7 +25,7 @@ export class UpdateClientDto {
     description: 'null clears it',
   })
   @IsOptional()
-  @IsEmail()
+  @IsEmailAddress()
   email?: string;
 
   @ApiPropertyOptional({
@@ -37,7 +38,7 @@ export class UpdateClientDto {
   @IsOptional()
   @IsString()
   @Length(5, 30)
-  @NoNullCharacter()
+  @IsStorableText()
   phone?: string;
 
   @ApiPropertyOptional({
