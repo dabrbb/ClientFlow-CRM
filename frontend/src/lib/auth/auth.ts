@@ -9,18 +9,18 @@ import { env } from '@/lib/env';
 const storage = getBrowserStorage();
 export const tokens = createTokenStore(storage);
 
-const api = createAuthApi(createApiClient({ baseURL: env.API_URL }), apiClient);
+export const authApi = createAuthApi(createApiClient({ baseURL: env.API_URL }), apiClient);
 
 const session = createSession({
   tokens,
-  api,
+  api: authApi,
   withLock: browserLock,
   onEnded: (reason) => authStore.handleSessionEnded(reason),
 });
 
 attachAuth(apiClient, session, tokens);
 
-export const authStore = createAuthStore({ tokens, api, session });
+export const authStore = createAuthStore({ tokens, api: authApi, session });
 
 // Restores the session and follows sign-in/sign-out made in other tabs. Call once at startup.
 export function startAuth(): void {

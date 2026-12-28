@@ -3,6 +3,8 @@ import { errorBody, sendJson, startServer, type TestServer } from '@/test/http-s
 
 export const TEST_EMAIL = 'ann@example.com';
 export const TEST_PASSWORD = 'secret-password';
+/** The one open invitation of the fake API. */
+export const TEST_INVITATION = 'open-link';
 
 export type RefreshMode = 'ok' | '401' | '404' | '503' | 'garbage';
 
@@ -71,6 +73,15 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
           401,
           errorBody(401, 'Unauthorized', 'Your email or password is incorrect'),
         );
+      }
+
+      if (req.method === 'POST' && url.startsWith('/auth/invitation/')) {
+        const body = await readJson(req);
+        if (body.token !== TEST_INVITATION)
+          return sendJson(res, 404, errorBody(404, 'Not Found', 'This invitation does not work'));
+        return url.endsWith('/check')
+          ? sendJson(res, 200, { email: TEST_EMAIL, role: 'MANAGER', expiresAt: '2027-01-04' })
+          : sendJson(res, 201, { ...issue(), user: { id: 1, email: TEST_EMAIL } });
       }
 
       if (req.method === 'POST' && url === '/auth/refresh') {

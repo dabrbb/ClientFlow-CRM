@@ -263,7 +263,7 @@ Remove-Item Env:SEED_ADMIN_PASSWORD
 
 `-e NAME` without a value takes the value from your shell, so the password never appears in the command line. `-e NODE_ENV=development` is needed because the seed refuses to run when `NODE_ENV` is `production`, which is the default of the Compose setup; the rules for production are in the [seed reference](backend/README.md#seed). The database container must be running (`docker compose up -d` first). Sign in as that admin at http://localhost:8080, or with `POST /auth/login`.
 
-**4. (Optional) Add demo data.** Invite a few managers first (the web app has no screen for it yet: use `POST /invitations` and `POST /auth/invitation/accept`, for example through [Swagger](#swagger)), then rerun the same command with `-e SEED_DEMO=true`. The demo creates 8 sample clients with deals, tasks and notes. The order of steps, what is created for 0 to 3 managers, how reruns behave and how to remove the demo data are described in the [seed reference](backend/README.md#seed).
+**4. (Optional) Add demo data.** Invite a few managers first (**Users → Invite** in the web app, then open each link, for example in a private window), then rerun the same command with `-e SEED_DEMO=true`. The demo creates 8 sample clients with deals, tasks and notes. The order of steps, what is created for 0 to 3 managers, how reruns behave and how to remove the demo data are described in the [seed reference](backend/README.md#seed).
 
 ### Swagger
 
@@ -346,11 +346,12 @@ The environment variables, all commands and the project notes are in [backend/RE
 
 ### Frontend
 
-The web app in `frontend/` covers the daily work with the API (there is no sign-up screen). The API is the real guard: the app only hides what a user may not do.
+The web app in `frontend/` covers the daily work with the API. The API is the real guard: the app only hides what a user may not do.
 
 | Page | What it does |
 |---|---|
 | Sign in | JWT sign-in with silent token refresh; menus depend on the role |
+| Invitation `/invite` | Opens from the link an admin sends: choose a name and a password, and you are signed in |
 | Dashboard `/dashboard` | Numbers, deals by stage, my next tasks, recent clients, the pool; an admin also sees recent activity. The numbers and lists link to their pages |
 | Clients `/clients` | Search, status filter, sorting, pages. A client's page edits the contacts and the status, manages its managers and shows its deals |
 | Pool `/clients/pool` | Free clients without contact details; **Claim** takes one, an admin creates new ones |
@@ -358,7 +359,7 @@ The web app in `frontend/` covers the daily work with the API (there is no sign-
 | Deals `/deals` | Search, filters by stage and client, sorting, pages. A deal's page edits it, changes its stage (Won and Lost are final and ask first) and holds its tasks and notes |
 | Tasks `/tasks` | My tasks or all I may see, overdue ones marked; create, edit, change the status, hand over. Forms offer only the people the API would accept |
 | Activity `/activity` | Admin only: the audit log with filters by person, action, record and day |
-| Users `/users` | Admin only, read-only: everyone who can sign in |
+| Users `/users` | Admin only: everyone with an account; invite people with a one-time link, disable and enable them |
 
 A write whose outcome is unknown (network error, timeout, 5xx) is not repeated automatically; for a change that cannot be repeated safely the app reads the data again once and says what it found.
 
@@ -402,12 +403,11 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] CI: GitHub Actions on every pull request
 - [x] Limits on sign-in attempts
 - [x] HTTP security headers for the API and the web app
-- [x] Disabling users, and accounts by invitation only (API)
+- [x] Accounts by invitation only, and disabling users
 - [x] End-to-end tests against a real database, also in CI
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 
 **Next**
-- [ ] The screens for invitations and for disabling users
 - [ ] Security: the refresh token in an HttpOnly cookie
 - [ ] Public demo deployment (after the security work)
 

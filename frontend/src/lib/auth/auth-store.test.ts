@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isApiError } from '@/lib/api/errors';
-import { OTHER_TAB_NOTICE, SESSION_NOTICES } from '@/lib/auth/auth-store';
+import { ACCOUNT_READY_NOTICE, OTHER_TAB_NOTICE, SESSION_NOTICES } from '@/lib/auth/auth-store';
 import { REFRESH_KEY } from '@/lib/auth/token-store';
 import { createHarness, memoryStorage } from '@/test/auth-harness';
-import { startFakeAuthApi, TEST_EMAIL, TEST_PASSWORD, type FakeAuthApi } from '@/test/auth-server';
+import {
+  startFakeAuthApi,
+  TEST_EMAIL,
+  TEST_INVITATION,
+  TEST_PASSWORD,
+  type FakeAuthApi,
+} from '@/test/auth-server';
 
 let fake: FakeAuthApi;
 beforeEach(async () => {
@@ -104,6 +110,50 @@ describe('signIn', () => {
     expect(storage.data.size).toBe(0);
     expect(h.store.getState().status).not.toBe('authenticated');
     expect(fake.refreshCalls()).toBe(0);
+  });
+});
+
+describe('acceptInvitation', () => {
+  const person = { name: 'Ann', password: TEST_PASSWORD };
+
+  it('looks at the link without an account and sends the secret in the body only', async () => {
+    const h = createHarness(fake.server.url);
+    const info = await h.api.checkInvitation(TEST_INVITATION);
+    expect(info.email).toBe(TEST_EMAIL);
+    const sent = fake.server.requests.at(-1);
+    expect(sent?.url).toBe('/auth/invitation/check');
+    expect(sent?.headers.authorization).toBeUndefined();
+  });
+
+  it('signs the new user in', async () => {
+    const storage = memoryStorage();
+    const h = createHarness(fake.server.url, { storage });
+    await h.store.acceptInvitation({ token: TEST_INVITATION, ...person });
+    expect(h.store.getState()).toMatchObject({ status: 'authenticated', notice: null });
+    expect(storage.data.get(REFRESH_KEY)).toBe(fake.refreshToken());
+  });
+
+  it('a link that does not work changes nothing', async () => {
+    const storage = memoryStorage();
+    const h = createHarness(fake.server.url, { storage });
+    await expect(h.store.acceptInvitation({ token: 'used', ...person })).rejects.toMatchObject({
+      kind: 'not_found',
+    });
+    expect(storage.data.size).toBe(0);
+  });
+
+  // The link is used up by then: asking to try again would end in "does not work".
+  it('sends the person to sign-in when only the profile could not be loaded', async () => {
+    const storage = memoryStorage();
+    const h = createHarness(fake.server.url, { storage });
+    h.api.getMe = () => Promise.reject(new Error('down'));
+    await h.store.acceptInvitation({ token: TEST_INVITATION, ...person });
+    expect(h.store.getState()).toEqual({
+      status: 'anonymous',
+      user: null,
+      notice: ACCOUNT_READY_NOTICE,
+    });
+    expect(storage.data.size).toBe(0);
   });
 });
 

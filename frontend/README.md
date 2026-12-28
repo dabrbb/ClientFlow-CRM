@@ -66,6 +66,7 @@ server for the same project (it prints the PID of the running one).
 | `/deals/:dealId`                                              | the deal card (see below)                    |
 | `/tasks`                                                      | tasks: mine or all, open ones first          |
 | `/activity`, `/users`                                         | the audit log and the user list (admin only) |
+| `/invite#<secret>`                                            | the page of an invitation link (no account)  |
 | anything else (including `/Clients`, URLs are case-sensitive) | a standalone 404 page                        |
 
 - **Sidebar** (shadcn `sidebar`): the six sections with Lucide icons and the active one
@@ -630,16 +631,34 @@ Known limits: a task cannot be deleted (the API has no such route); of two peopl
 
 - **Filters**, all applied by the API and kept in the URL: `user`, `action`, `entity`, `from` and `to` (both days included,
   UTC), `page` and `limit` (20, 50 or 100). A value the API would refuse is dropped instead of being sent.
-- **Names.** The log holds only ids. The people a record is about are named from `GET /users/colleagues`; without it the
+- **Names.** The log holds only ids. The people a record is about are named from `GET /users`; without it the
   page still works and shows "user #5". Clients and deals are links; tasks and notes have no page of their own.
 - An update lists the names of the changed fields. The log keeps no old or new values, only the new stage, status or
   assignee. A link to an archived client or its deal ends in "not found", because the API hides them from everyone.
 
 ### Users (admin)
 
-`/users` lists everyone who can sign in (`GET /users`): name, email, role and the day they registered, with a link to
+`/users` lists everyone with an account (`GET /users`): name, email, role and the day they registered, with a link to
 what each person did. Search (name and email), role filter, sort and paging work in the browser, because the API returns
-the whole list. The page is read-only: the API cannot create, change or disable a user.
+the whole list.
+
+- **Invite** (`InviteDialog`): an email and a role give a link, `/invite#<secret>`. It is shown once, with a copy button;
+  the admin sends it, because the API sends no email. The link repeats the address the admin has open, so a link made on
+  `localhost` opens only on that computer (the dialog says so). Copying needs HTTPS or `localhost`; elsewhere the link is
+  selected for copying by hand.
+- **Waiting invitations** are listed above the users, expired ones included, with **Revoke**. Inviting the same email
+  again replaces the earlier link, so an unknown outcome is safe to repeat.
+- **Disable / Enable** ask first (`UserAccessDialog`). A disabled user is signed out at once; their clients and tasks stay
+  until someone hands them over, and they are marked **Disabled** here and among the managers of a client. They are not
+  offered as an assignee or a new manager. The own row has no button.
+- The role of an existing user cannot be changed (the API has no such route).
+
+### Invitation page
+
+`/invite#<secret>` (`InvitePage`) needs no account. The secret stands after the `#`, which browsers do not send to a
+server, and goes to the API in the body of a request. The page shows the email of the invitation, asks for a name and a
+password and signs the person in. A link that does not work (wrong, expired, used, revoked) gets one explanation. In a
+browser that is signed in the page offers to sign out first.
 
 ### Security: known limits (read before going to production)
 

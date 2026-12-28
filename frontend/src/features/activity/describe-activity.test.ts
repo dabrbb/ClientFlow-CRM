@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeActivity } from '@/features/activity/describe-activity';
+import { activityParts, describeActivity } from '@/features/activity/describe-activity';
 import { activity } from '@/test/fixtures';
 
 describe('describeActivity', () => {
@@ -8,6 +8,15 @@ describe('describeActivity', () => {
     expect(
       describeActivity(activity({ action: 'ARCHIVE', entity: 'Client', entityId: 3 })).what,
     ).toBe('archived client #3');
+  });
+
+  it('calls a person by name when it is known, and never shows an email of an invitation', () => {
+    const disabled = activity({ action: 'DISABLE', entity: 'User', entityId: 5 });
+    expect(describeActivity(disabled).what).toBe('disabled user #5');
+    expect(activityParts(disabled, () => 'Boris').target).toBe('Boris');
+    expect(
+      describeActivity(activity({ action: 'REVOKE', entity: 'Invitation', entityId: 4 })).what,
+    ).toBe('revoked invitation #4');
   });
 
   it('adds the stage, status, assignee and manager from the details when present', () => {

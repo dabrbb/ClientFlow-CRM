@@ -45,6 +45,12 @@ describe('ClientManagersCard', () => {
     expect(out.match(/<li/g)).toHaveLength(1);
   });
 
+  it('marks a disabled manager, and only that one', () => {
+    const out = html({ data: [manager(), manager({ id: 9, name: 'Boris', disabled: true })] });
+    expect(out.match(/>Disabled</g)).toHaveLength(1);
+    expect(out.indexOf('>Disabled<')).toBeGreaterThan(out.indexOf('Boris'));
+  });
+
   it('lists several managers in the order given, admins included', () => {
     const out = html({
       data: [

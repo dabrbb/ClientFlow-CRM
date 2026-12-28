@@ -28,6 +28,7 @@ export function UsersContent({
   onPage,
   onClear,
   activityLink,
+  access,
 }: {
   resource: Pick<ApiResource<User[]>, 'status' | 'data' | 'error' | 'reload'>;
   params: UsersPageParams;
@@ -36,6 +37,7 @@ export function UsersContent({
   onPage: (page: number) => void;
   onClear: () => void;
   activityLink: (user: User) => ReactNode;
+  access: { pending: boolean; onChange: (user: User) => void };
 }) {
   return (
     <ListCard resource={resource} loadingLabel="Loading users" skeleton={<UsersSkeleton />}>
@@ -50,6 +52,7 @@ export function UsersContent({
                 sorting={params}
                 onSort={onSort}
                 activityLink={activityLink}
+                access={access}
               />
               <ClientsPagination
                 meta={{ page: params.page, limit: params.limit, total, pages }}
