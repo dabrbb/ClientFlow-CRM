@@ -33,6 +33,10 @@ describe('DealsController (HTTP, no database)', () => {
       Parameters<DealsRepository['findAll']>
     >(),
     update: jest.fn<ReturnType<DealsRepository['update']>, Parameters<DealsRepository['update']>>(),
+    updateFromStages: jest.fn<
+      ReturnType<DealsRepository['updateFromStages']>,
+      Parameters<DealsRepository['updateFromStages']>
+    >(),
   };
 
   const clientsService = {
@@ -308,6 +312,7 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(400);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('GET /deals/:id shows null for a deal without a date, as every old row does', async () => {
@@ -343,6 +348,7 @@ describe('DealsController (HTTP, no database)', () => {
       dealsRepository.create.mockResolvedValue(makeDeal());
       dealsRepository.findById.mockResolvedValue(makeDeal());
       dealsRepository.update.mockResolvedValue(makeDeal());
+      dealsRepository.updateFromStages.mockResolvedValue(makeDeal());
     });
 
     it('POST rejects null with 400 and touches nothing', async () => {
@@ -367,6 +373,7 @@ describe('DealsController (HTTP, no database)', () => {
       ]);
       expect(dealsRepository.findById).not.toHaveBeenCalled();
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('PATCH rejects null next to valid fields and updates nothing', async () => {
@@ -376,6 +383,7 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(400);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it.each(Object.values(DealStage))('POST still accepts %s', async (stage) => {
@@ -391,7 +399,7 @@ describe('DealsController (HTTP, no database)', () => {
       const res = await request(app.getHttpServer()).patch('/deals/5').send({ stage });
 
       expect(res.status).toBe(200);
-      expect(dealsRepository.update.mock.calls[0][1]).toMatchObject({ stage });
+      expect(dealsRepository.updateFromStages.mock.calls[0][1]).toMatchObject({ stage });
     });
   });
 
@@ -400,7 +408,7 @@ describe('DealsController (HTTP, no database)', () => {
 
     beforeEach(() => {
       dealsRepository.findById.mockResolvedValue(makeDeal());
-      dealsRepository.update.mockResolvedValue(makeDeal());
+      dealsRepository.updateFromStages.mockResolvedValue(makeDeal());
     });
 
     it('answers 409 with a Conflict body for a forbidden transition', async () => {
@@ -415,6 +423,7 @@ describe('DealsController (HTTP, no database)', () => {
         message: 'A WON deal cannot move to NEW: WON and LOST are final stages',
       });
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('answers 409 for LOST -> WON as well', async () => {
@@ -438,16 +447,30 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(409);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('allows a transition out of an open stage', async () => {
-      dealsRepository.update.mockResolvedValue(wonDeal());
+      dealsRepository.updateFromStages.mockResolvedValue(wonDeal());
 
       const res = await request(app.getHttpServer()).patch('/deals/5').send({ stage: 'WON' });
 
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('stage', 'WON');
-      expect(dealsRepository.update.mock.calls[0][1]).toMatchObject({ stage: 'WON' });
+      expect(dealsRepository.updateFromStages.mock.calls[0][1]).toMatchObject({ stage: 'WON' });
+    });
+
+    it('answers 409 when the deal was closed while the request was running', async () => {
+      dealsRepository.findById.mockResolvedValueOnce(makeDeal()).mockResolvedValueOnce(wonDeal());
+      dealsRepository.updateFromStages.mockResolvedValue(null);
+
+      const res = await request(app.getHttpServer()).patch('/deals/5').send({ stage: 'LOST' });
+
+      expect(res.status).toBe(409);
+      expect(res.body).toHaveProperty(
+        'message',
+        'A WON deal cannot move to LOST: WON and LOST are final stages',
+      );
     });
 
     it('allows other fields of a closed deal to change', async () => {
@@ -464,7 +487,7 @@ describe('DealsController (HTTP, no database)', () => {
 
     it('allows a closed deal to keep its stage', async () => {
       dealsRepository.findById.mockResolvedValue(wonDeal());
-      dealsRepository.update.mockResolvedValue(wonDeal());
+      dealsRepository.updateFromStages.mockResolvedValue(wonDeal());
 
       const res = await request(app.getHttpServer()).patch('/deals/5').send({ stage: 'WON' });
 
@@ -487,6 +510,7 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(400);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('answers 404, not 409, for a missing deal', async () => {
@@ -563,6 +587,7 @@ describe('DealsController (HTTP, no database)', () => {
     beforeEach(() => {
       dealsRepository.findById.mockResolvedValue(makeDeal());
       dealsRepository.update.mockResolvedValue(makeDeal({ title: 'New title' }));
+      dealsRepository.updateFromStages.mockResolvedValue(makeDeal({ stage: DealStage.WON }));
     });
 
     it('sends only the fields that were given and returns the updated deal', async () => {
@@ -580,7 +605,7 @@ describe('DealsController (HTTP, no database)', () => {
     it('accepts a stage change', async () => {
       await request(app.getHttpServer()).patch('/deals/5').send({ stage: 'WON' });
 
-      expect(dealsRepository.update.mock.calls[0][1]).toMatchObject({ stage: 'WON' });
+      expect(dealsRepository.updateFromStages.mock.calls[0][1]).toMatchObject({ stage: 'WON' });
     });
 
     it('accepts a new value', async () => {
@@ -598,6 +623,7 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(404);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('answers 400 for a non-numeric id', async () => {
@@ -607,6 +633,7 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(400);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it.each<[string, Record<string, unknown>]>([
@@ -622,6 +649,7 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(400);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
   });
 
@@ -669,6 +697,7 @@ describe('DealsController (HTTP, no database)', () => {
 
       expect(res.status).toBe(404);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('POST /deals for a client the manager cannot see is a 404 and creates nothing', async () => {

@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DealsRepository, DealStageStats } from './deals.repository';
-import { Prisma } from '@prisma/client';
+import { DealStage, Prisma } from '@prisma/client';
 import type { JwtPayload } from 'src/auth/interfaces/jwt-payload.interface';
 import { managerScope } from 'src/common/access/manager-scope';
 import { ClientsService } from 'src/clients/clients.service';
@@ -8,7 +8,10 @@ import { DealResponseDto } from './dto/deal-response.dto';
 import { CreateDealDto } from './dto/create-deal.dto';
 import { UpdateDealDto } from './dto/update-deal.dto';
 import { parseOptionalDateOnly } from './date-only';
-import { canChangeStage } from './deal-stage';
+import { canChangeStage, stagesThatCanMoveTo } from './deal-stage';
+
+const forbiddenMove = (from: DealStage, to: DealStage): ConflictException =>
+  new ConflictException(`A ${from} deal cannot move to ${to}: WON and LOST are final stages`);
 
 @Injectable()
 export class DealsService {
@@ -58,17 +61,29 @@ export class DealsService {
     const current = await this.getDealForActor(id, actor);
 
     if (dto.stage !== undefined && !canChangeStage(current.stage, dto.stage)) {
-      throw new ConflictException(
-        `A ${current.stage} deal cannot move to ${dto.stage}: WON and LOST are final stages`,
-      );
+      throw forbiddenMove(current.stage, dto.stage);
     }
 
-    const data: Prisma.DealUpdateInput = {
+    const data: Prisma.DealUpdateManyMutationInput = {
       ...dto,
       expectedCloseDate: parseOptionalDateOnly(dto.expectedCloseDate),
     };
 
-    const deal = await this.dealsRepository.update(id, data);
+    if (dto.stage === undefined) {
+      return new DealResponseDto(await this.dealsRepository.update(id, data));
+    }
+
+    const deal = await this.dealsRepository.updateFromStages(
+      id,
+      data,
+      stagesThatCanMoveTo(dto.stage),
+    );
+
+    // Someone closed the deal after it was read above. Nothing was saved; read it again, so the
+    // answer names the stage it is in now.
+    if (!deal) {
+      throw forbiddenMove((await this.getDealForActor(id, actor)).stage, dto.stage);
+    }
 
     return new DealResponseDto(deal);
   }
