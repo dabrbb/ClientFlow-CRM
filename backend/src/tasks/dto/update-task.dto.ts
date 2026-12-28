@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { INT4_MAX } from 'src/common/validation/int4';
 import { IsStorableText } from 'src/common/validation/storable-text.decorator';
+import { Trim } from 'src/common/validation/trim.decorator';
 import { IsDueDate } from './due-date.decorator';
 
 export class UpdateTaskDto {
@@ -23,6 +24,7 @@ export class UpdateTaskDto {
     description: 'Required column: cannot be null',
   })
   @ValidateIf((_, value) => value !== undefined)
+  @Trim()
   @IsString()
   @Length(2, 100)
   @IsStorableText()
@@ -30,6 +32,7 @@ export class UpdateTaskDto {
 
   @ApiPropertyOptional({ type: String, minLength: 2, maxLength: 1000, nullable: true })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(2, 1000)
   @IsStorableText()

@@ -12,10 +12,12 @@ import {
 } from 'class-validator';
 import { INT4_MAX } from 'src/common/validation/int4';
 import { IsStorableText } from 'src/common/validation/storable-text.decorator';
+import { Trim } from 'src/common/validation/trim.decorator';
 import { IsDueDate } from './due-date.decorator';
 
 export class CreateTaskDto {
   @ApiProperty({ minLength: 2, maxLength: 100, example: 'Call the client' })
+  @Trim()
   @IsString()
   @Length(2, 100)
   @IsStorableText()
@@ -23,6 +25,7 @@ export class CreateTaskDto {
 
   @ApiPropertyOptional({ minLength: 2, maxLength: 1000 })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(2, 1000)
   @IsStorableText()

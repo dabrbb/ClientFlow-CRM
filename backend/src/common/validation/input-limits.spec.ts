@@ -197,3 +197,66 @@ describe('the last year of a date-time', () => {
     );
   });
 });
+
+describe('spaces around a text', () => {
+  const fields: [string, Type, string, Fields, number][] = [
+    ['RegisterDto', RegisterDto, 'name', USER, 50],
+    ['CreateClientDto', CreateClientDto, 'name', {}, 100],
+    ['CreateClientDto', CreateClientDto, 'phone', { name: 'Acme' }, 30],
+    ['UpdateClientDto', UpdateClientDto, 'name', {}, 100],
+    ['UpdateClientDto', UpdateClientDto, 'phone', {}, 30],
+    ['CreateDealDto', CreateDealDto, 'title', DEAL, 100],
+    ['UpdateDealDto', UpdateDealDto, 'title', {}, 100],
+    ['CreateTaskDto', CreateTaskDto, 'title', TASK, 100],
+    ['CreateTaskDto', CreateTaskDto, 'description', TASK, 1000],
+    ['UpdateTaskDto', UpdateTaskDto, 'title', {}, 100],
+    ['UpdateTaskDto', UpdateTaskDto, 'description', {}, 1000],
+    ['NoteContentDto', NoteContentDto, 'content', {}, 5000],
+  ];
+
+  describe.each(fields)('%s', (_name, dto, field, rest, max) => {
+    it.each(['      ', '\t\n\r\n   ', '\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0'])(
+      `${field} rejects the blank text %j`,
+      async (value) => {
+        expect(await messagesFor(dto, { ...rest, [field]: value })).toEqual([
+          expect.stringMatching(new RegExp(`^${field} must be longer than or equal to`)),
+        ]);
+      },
+    );
+
+    it(`${field} loses the spaces around it and keeps the ones inside`, async () => {
+      await expect(parse(dto, { ...rest, [field]: '  +34  600 100\n' })).resolves.toHaveProperty(
+        field,
+        '+34  600 100',
+      );
+    });
+
+    it(`${field} is measured without the spaces around it`, async () => {
+      const longest = 'x'.repeat(max);
+
+      await expect(parse(dto, { ...rest, [field]: `  ${longest}  ` })).resolves.toHaveProperty(
+        field,
+        longest,
+      );
+      expect(await messagesFor(dto, { ...rest, [field]: `${longest}x` })).not.toBe('accepted');
+    });
+  });
+
+  it('are kept in a password', async () => {
+    const password = '  secret  ';
+
+    await expect(parse(RegisterDto, { ...USER, password })).resolves.toMatchObject({ password });
+  });
+
+  it('are kept in a search, which is not stored', async () => {
+    await expect(parse(GetClientsQueryDto, { search: ' ann' })).resolves.toMatchObject({
+      search: ' ann',
+    });
+  });
+
+  it.each([UpdateClientDto, UpdateTaskDto])('do not turn null into text (%p)', async (dto) => {
+    const field = dto === UpdateClientDto ? 'phone' : 'description';
+
+    await expect(parse(dto, { [field]: null })).resolves.toHaveProperty(field, null);
+  });
+});
