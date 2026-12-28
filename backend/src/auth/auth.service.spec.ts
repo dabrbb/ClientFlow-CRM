@@ -11,7 +11,18 @@ import { Prisma, Role, User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { UsersService } from 'src/users/users.service';
 import { AuthService } from './auth.service';
+import { PASSWORD_HASH_COST, UNKNOWN_USER_HASH } from './password-hash';
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
+
+// The real module, with `compare` observable: its exports cannot be spied on.
+jest.mock('bcryptjs', () => {
+  const actual = jest.requireActual<typeof import('bcryptjs')>('bcryptjs');
+  return {
+    ...actual,
+    compare: jest.fn((password: string, hash: string) => actual.compare(password, hash)),
+  };
+});
+const compare = bcrypt.compare as unknown as jest.Mock<Promise<boolean>, [string, string]>;
 
 const CONFIG: Record<string, string> = {
   JWT_ACCESS_SECRET: 'test-access-secret-0123456789',
@@ -179,6 +190,24 @@ describe('AuthService', () => {
       await expect(service.login({ ...credentials, password: 'wrong-password' })).rejects.toThrow(
         UnauthorizedException,
       );
+      expect(usersService.updateRefreshToken).not.toHaveBeenCalled();
+    });
+
+    // The cost decides how long a comparison takes, so equal costs mean equal work.
+    it('does the same work for an unknown email as for a stored password', async () => {
+      expect(bcrypt.getRounds(UNKNOWN_USER_HASH)).toBe(PASSWORD_HASH_COST);
+      usersService.getUserByEmail.mockResolvedValue(null);
+      await expect(service.login(credentials)).rejects.toThrow(UnauthorizedException);
+
+      expect(compare.mock.calls).toEqual([[credentials.password, UNKNOWN_USER_HASH]]);
+    });
+
+    it('never signs in an unknown email, even if the password matched', async () => {
+      compare.mockResolvedValueOnce(true);
+      usersService.getUserByEmail.mockResolvedValue(null);
+
+      await expect(service.login(credentials)).rejects.toThrow(UnauthorizedException);
+
       expect(usersService.updateRefreshToken).not.toHaveBeenCalled();
     });
 
