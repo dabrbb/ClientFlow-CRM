@@ -25,7 +25,7 @@ export type PoolClient = Prisma.ClientGetPayload<{
 }>;
 
 const managerWithUser = {
-  user: { select: { id: true, name: true, role: true } },
+  user: { select: { id: true, name: true, role: true, disabledAt: true } },
 } satisfies Prisma.ClientManagerInclude;
 
 export type ClientManagerWithUser = Prisma.ClientManagerGetPayload<{

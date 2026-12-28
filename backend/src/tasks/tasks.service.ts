@@ -31,7 +31,7 @@ export class TasksService {
     private readonly clientsService: ClientsService,
   ) {}
 
-  // Who a task may be given to:
+  // Who a task may be given to (never a disabled user):
   // - a task with a deal only to someone assigned to that deal's client, so the assignee can
   //   always see it;
   // - a task without a deal only to the actor themselves, unless the actor is an admin.
@@ -40,7 +40,11 @@ export class TasksService {
     deal: DealResponseDto | null,
     actor: JwtPayload,
   ): Promise<void> {
-    await this.usersService.getUserById(assigneeId);
+    const assignee = await this.usersService.getUserById(assigneeId);
+
+    if (assignee.disabledAt) {
+      throw new BadRequestException('The assignee is disabled');
+    }
 
     if (deal) {
       if (!(await this.clientsService.isAssigned(deal.client.id, assigneeId))) {
@@ -55,13 +59,24 @@ export class TasksService {
   }
 
   // A manager may leave a client while holding only closed tasks. Reopening one of them must not
-  // give open work to someone who can no longer see it, so it has to be handed over first.
+  // give open work to someone who can no longer see it, so it has to be handed over first. The same
+  // goes for an assignee who has been disabled.
   private async checkReopening(
     task: TaskResponseDto,
     status: TaskStatus | undefined,
     actor: JwtPayload,
   ): Promise<void> {
-    if (!task.deal || status === undefined || isOpen(task.status) || !isOpen(status)) {
+    if (status === undefined || isOpen(task.status) || !isOpen(status)) {
+      return;
+    }
+
+    if ((await this.usersService.getUserById(task.assignee.id)).disabledAt) {
+      throw new ConflictException(
+        'The assignee is disabled. Hand the task over (assigneeId) when reopening it',
+      );
+    }
+
+    if (!task.deal) {
       return;
     }
 

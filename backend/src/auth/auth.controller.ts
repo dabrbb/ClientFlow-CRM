@@ -37,6 +37,7 @@ export class AuthController {
   @ApiOkResponse({ type: AuthTokensResponseDto })
   @ApiError(400)
   @ApiError(401, 'Wrong email or password')
+  @ApiError(403, 'The password is right, but the account is disabled')
   @ApiError(429, 'More than 10 attempts in 5 minutes for one email, or 100 from one address')
   async login(@Body() dto: LoginDto): Promise<Tokens> {
     return this.authService.login(dto);

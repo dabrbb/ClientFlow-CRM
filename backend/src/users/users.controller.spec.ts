@@ -24,6 +24,8 @@ describe('UsersController (HTTP, no database)', () => {
       ReturnType<UsersService['getAllUsers']>,
       Parameters<UsersService['getAllUsers']>
     >(),
+    disableUser: jest.fn<Promise<User>, [number, number]>(),
+    enableUser: jest.fn<Promise<User>, [number]>(),
   };
 
   const fullUser = (id: number, name: string, role: Role): User => ({
@@ -33,6 +35,7 @@ describe('UsersController (HTTP, no database)', () => {
     email: `${name.toLowerCase()}@example.com`,
     passwordHash: 'secret-hash',
     hashedRefreshToken: 'secret-refresh-hash',
+    disabledAt: null,
     createdAt: new Date(0),
     updatedAt: new Date(0),
   });
@@ -137,9 +140,44 @@ describe('UsersController (HTTP, no database)', () => {
           name: 'Alice',
           email: 'alice@example.com',
           role: 'ADMIN',
+          disabledAt: null,
           createdAt: new Date(0).toISOString(),
         },
       ]);
+    });
+  });
+
+  describe('POST /users/:id/disable and /enable', () => {
+    it.each(['disable', 'enable'])('%s stays admin-only: a manager gets 403', async (action) => {
+      await request(app.getHttpServer()).post(`/users/5/${action}`).expect(403);
+
+      expect(usersService.disableUser).not.toHaveBeenCalled();
+      expect(usersService.enableUser).not.toHaveBeenCalled();
+    });
+
+    it('disables for an admin and names who did it', async () => {
+      signedInUser = { sub: 1, email: 'admin@example.com', role: Role.ADMIN };
+      const disabledAt = new Date(5);
+      usersService.disableUser.mockResolvedValue({
+        ...fullUser(5, 'Zed', Role.MANAGER),
+        disabledAt,
+      });
+
+      const res = await request(app.getHttpServer()).post('/users/5/disable').expect(200);
+
+      expect(usersService.disableUser).toHaveBeenCalledWith(5, 1);
+      expect(res.body).toMatchObject({ id: 5, disabledAt: disabledAt.toISOString() });
+      expect(JSON.stringify(res.body)).not.toContain('secret');
+    });
+
+    it('enables for an admin', async () => {
+      signedInUser = { sub: 1, email: 'admin@example.com', role: Role.ADMIN };
+      usersService.enableUser.mockResolvedValue(fullUser(5, 'Zed', Role.MANAGER));
+
+      const res = await request(app.getHttpServer()).post('/users/5/enable').expect(200);
+
+      expect(usersService.enableUser).toHaveBeenCalledWith(5);
+      expect(res.body).toMatchObject({ id: 5, disabledAt: null });
     });
   });
 });

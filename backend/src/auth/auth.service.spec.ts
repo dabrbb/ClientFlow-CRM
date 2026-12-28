@@ -62,6 +62,7 @@ describe('AuthService', () => {
     passwordHash,
     hashedRefreshToken: null,
     role: Role.MANAGER,
+    disabledAt: null,
     createdAt: new Date(0),
     updatedAt: new Date(0),
     ...overrides,
@@ -339,6 +340,36 @@ describe('AuthService', () => {
       await expect(service.logout(7)).resolves.toBe(true);
 
       expect(usersService.updateRefreshToken).toHaveBeenCalledWith(7, null);
+    });
+  });
+
+  describe('a disabled user', () => {
+    const disabled = (overrides: Partial<User> = {}) =>
+      makeUser({ disabledAt: new Date(0), ...overrides });
+
+    it('is told so only after the right password', async () => {
+      usersService.getUserByEmail.mockResolvedValue(disabled());
+      const email = 'user@example.com';
+
+      await expect(service.login({ email, password: PASSWORD })).rejects.toThrow(
+        'This account is disabled',
+      );
+      await expect(service.login({ email, password: 'wrong' })).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(usersService.updateRefreshToken).not.toHaveBeenCalled();
+    });
+
+    it('cannot refresh, even with the token that is stored', async () => {
+      const { refreshToken } = await service.login({
+        email: 'user@example.com',
+        password: PASSWORD,
+      });
+      usersService.getUserById.mockResolvedValue(
+        disabled({ hashedRefreshToken: storedRefreshHash }),
+      );
+
+      await expect(service.refreshTokens(1, refreshToken)).rejects.toThrow(ForbiddenException);
     });
   });
 });

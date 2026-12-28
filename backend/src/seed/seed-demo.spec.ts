@@ -116,11 +116,11 @@ describe('seedDemo', () => {
       expect(taskCreate).not.toHaveBeenCalled();
     });
 
-    it('asks for the first three MANAGER users, lowest id first', async () => {
+    it('asks for the first three active MANAGER users, lowest id first', async () => {
       await seedDemo(prisma, options);
 
       expect(userFindMany).toHaveBeenCalledWith({
-        where: { role: Role.MANAGER },
+        where: { role: Role.MANAGER, disabledAt: null },
         orderBy: { id: 'asc' },
         take: 3,
         select: { id: true },

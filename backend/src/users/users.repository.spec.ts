@@ -35,14 +35,14 @@ describe('UsersRepository', () => {
       });
     });
 
-    it('orders by name, A to Z, and applies no filter', async () => {
+    it('orders by name, A to Z, and leaves disabled users out', async () => {
       prisma.user.findMany.mockResolvedValue([]);
 
       await repository.findAllColleagues();
 
       const args = prisma.user.findMany.mock.calls[0][0];
       expect(args.orderBy).toEqual({ name: 'asc' });
-      expect(args.where).toBeUndefined();
+      expect(args.where).toEqual({ disabledAt: null });
     });
 
     it('returns what the database returns', async () => {

@@ -137,7 +137,7 @@ export async function seedDemo(
   }
 
   const managers = await prisma.user.findMany({
-    where: { role: Role.MANAGER },
+    where: { role: Role.MANAGER, disabledAt: null },
     orderBy: { id: 'asc' },
     take: DEMO_MANAGER_LIMIT,
     select: { id: true },

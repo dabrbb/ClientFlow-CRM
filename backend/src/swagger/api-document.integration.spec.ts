@@ -91,8 +91,8 @@ describe('OpenAPI document of the real controllers', () => {
       }
     });
 
-    it('covers all 35 routes', () => {
-      expect(operations()).toHaveLength(35);
+    it('covers all 37 routes', () => {
+      expect(operations()).toHaveLength(37);
     });
   });
 
@@ -113,7 +113,7 @@ describe('OpenAPI document of the real controllers', () => {
         ([key]) => ![...publicRoutes, 'POST /auth/refresh'].includes(key),
       );
 
-      expect(protectedRoutes).toHaveLength(31);
+      expect(protectedRoutes).toHaveLength(33);
       for (const [key, operation] of protectedRoutes) {
         expect({ key, security: operation.security }).toEqual({ key, security: [{ bearer: [] }] });
         expect({ key, has401: '401' in operation.responses }).toEqual({ key, has401: true });

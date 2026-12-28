@@ -651,8 +651,8 @@ the whole list. The page is read-only: the API cannot create, change or disable 
   never render untrusted HTML, add no third-party scripts and keep dependencies audited.
 - **One session per user.** The API keeps a single refresh session: signing in elsewhere ends the
   session of the other browser at its next refresh.
-- **Roles change late.** The API checks the role stored in the access token, so a role change takes
-  effect after the token expires (up to 15 minutes); `/users/me` shows the new role immediately.
+- **Roles on screen change late.** The API uses a new role from the next request on, but the page keeps
+  the menu of the old one until it is reloaded.
 - **Two accounts in two tabs** are not supported: a sign-in in another tab is picked up only by
   tabs that are signed out.
 - **Logging out offline** does not end the server session (see Sign-out).

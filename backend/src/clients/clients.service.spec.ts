@@ -298,7 +298,7 @@ describe('ClientsService', () => {
     userId,
     assignedAt: new Date(0),
     assignedById: 1,
-    user: { id: userId, name, role: Role.MANAGER },
+    user: { id: userId, name, role: Role.MANAGER, disabledAt: null },
   });
 
   describe('getPool', () => {
@@ -431,8 +431,8 @@ describe('ClientsService', () => {
       const result = await service.getManagers(5, manager);
 
       expect(result).toEqual([
-        { id: 7, name: 'Me', role: Role.MANAGER, assignedAt: new Date(0) },
-        { id: 9, name: 'Zed', role: Role.MANAGER, assignedAt: new Date(0) },
+        { id: 7, name: 'Me', role: Role.MANAGER, disabled: false, assignedAt: new Date(0) },
+        { id: 9, name: 'Zed', role: Role.MANAGER, disabled: false, assignedAt: new Date(0) },
       ]);
     });
 
@@ -453,7 +453,13 @@ describe('ClientsService', () => {
       const result = await service.addManager(5, 9, manager);
 
       expect(clientsRepository.addManager).toHaveBeenCalledWith(5, 9, manager.sub);
-      expect(result).toEqual({ id: 9, name: 'Zed', role: Role.MANAGER, assignedAt: new Date(0) });
+      expect(result).toEqual({
+        id: 9,
+        name: 'Zed',
+        role: Role.MANAGER,
+        disabled: false,
+        assignedAt: new Date(0),
+      });
     });
 
     it('lets an admin add a manager to any client', async () => {
@@ -479,6 +485,14 @@ describe('ClientsService', () => {
       usersService.getUserById.mockRejectedValue(new NotFoundException('User not found'));
 
       await expect(service.addManager(5, 999, manager)).rejects.toThrow(NotFoundException);
+      expect(clientsRepository.addManager).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 for a disabled user', async () => {
+      clientsRepository.findById.mockResolvedValue(aClient);
+      usersService.getUserById.mockResolvedValue({ disabledAt: new Date(0) } as never);
+
+      await expect(service.addManager(5, 9, manager)).rejects.toThrow('This user is disabled');
       expect(clientsRepository.addManager).not.toHaveBeenCalled();
     });
 

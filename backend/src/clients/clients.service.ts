@@ -163,7 +163,11 @@ export class ClientsService {
     actor: JwtPayload,
   ): Promise<ClientManagerResponseDto> {
     await this.getClientForActor(clientId, actor);
-    await this.usersService.getUserById(userId);
+    const user = await this.usersService.getUserById(userId);
+
+    if (user.disabledAt) {
+      throw new ConflictException('This user is disabled');
+    }
 
     const link = await this.clientsRepository.addManager(clientId, userId, actor.sub);
 

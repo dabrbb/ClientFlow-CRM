@@ -627,6 +627,46 @@ describe('TasksService', () => {
     });
   });
 
+  describe('a disabled assignee', () => {
+    const disabled = { disabledAt: new Date(0) };
+
+    it("is given no new task and no other person's task", async () => {
+      usersService.getUserById.mockResolvedValue(disabled);
+      tasksRepository.findById.mockResolvedValue(withDeal());
+
+      await expect(service.createTask(createDto(), admin)).rejects.toThrow(
+        'The assignee is disabled',
+      );
+      await expect(service.updateTask(1, { assigneeId: 7 }, admin)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(tasksRepository.create).not.toHaveBeenCalled();
+      expect(tasksRepository.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['with a deal', withDeal],
+      ['without a deal', makeTask],
+    ])('keeps a closed task %s closed until it is handed over', async (_name, task) => {
+      usersService.getUserById.mockResolvedValue(disabled);
+      tasksRepository.findById.mockResolvedValue(task({ status: TaskStatus.DONE }));
+
+      await expect(service.updateTaskStatus(1, TaskStatus.TODO, admin)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(tasksRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('does not stop others from closing the task', async () => {
+      usersService.getUserById.mockResolvedValue(disabled);
+      givenTask(withDeal());
+
+      await service.updateTaskStatus(1, TaskStatus.CANCELLED, admin);
+
+      expect(tasksRepository.update).toHaveBeenCalled();
+    });
+  });
+
   describe('countOpenDueTasks', () => {
     const from = new Date('2026-11-08T00:00:00.000Z');
     const before = new Date('2026-11-09T00:00:00.000Z');

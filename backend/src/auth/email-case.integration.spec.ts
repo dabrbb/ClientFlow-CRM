@@ -33,6 +33,7 @@ describe('Registration and login ignore the case of the email', () => {
           name: data.name,
           passwordHash: data.passwordHash,
           hashedRefreshToken: null,
+          disabledAt: null,
           role: Role.MANAGER,
           createdAt: new Date(0),
           updatedAt: new Date(0),

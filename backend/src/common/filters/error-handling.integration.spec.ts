@@ -35,6 +35,8 @@ describe('Error handling through the real AppModule', () => {
     task: { findFirst: jest.fn<Promise<unknown>, [Prisma.TaskFindFirstArgs]>() },
     user: {
       findUnique: jest.fn<Promise<User | null>, [Prisma.UserFindUniqueArgs]>(),
+      // Only the token check reads this way.
+      findFirst: jest.fn<Promise<unknown>, [Prisma.UserFindFirstArgs]>(),
       create: jest.fn<Promise<User>, [Prisma.UserCreateArgs]>(),
       update: jest.fn<Promise<User>, [Prisma.UserUpdateArgs]>(),
     },
@@ -70,6 +72,9 @@ describe('Error handling through the real AppModule', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    prisma.user.findFirst.mockImplementation(({ where }) =>
+      Promise.resolve({ email: 'x@example.com', role: where?.id === 1 ? 'ADMIN' : 'MANAGER' }),
+    );
     prisma.activityLog.createMany.mockResolvedValue({ count: 1 });
     loggerError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
@@ -207,6 +212,7 @@ describe('Error handling through the real AppModule', () => {
       name: 'New User',
       passwordHash: 'hash',
       hashedRefreshToken: null,
+      disabledAt: null,
       role: Role.MANAGER,
       createdAt: new Date(0),
       updatedAt: new Date(0),

@@ -330,7 +330,9 @@ describe('ClientsController (HTTP, no database)', () => {
 
   describe('GET /clients/:id/managers', () => {
     it('returns the managers of the client', async () => {
-      const managers = [{ id: 7, name: 'Me', role: Role.MANAGER, assignedAt: new Date(0) }];
+      const managers = [
+        { id: 7, name: 'Me', role: Role.MANAGER, disabled: false, assignedAt: new Date(0) },
+      ];
       clientsService.getManagers.mockResolvedValue(managers);
 
       const res = await request(app.getHttpServer()).get('/clients/5/managers');
@@ -350,7 +352,13 @@ describe('ClientsController (HTTP, no database)', () => {
   });
 
   describe('POST /clients/:id/managers', () => {
-    const added = { id: 9, name: 'Zed', role: Role.MANAGER, assignedAt: new Date(0) };
+    const added = {
+      id: 9,
+      name: 'Zed',
+      role: Role.MANAGER,
+      disabled: false,
+      assignedAt: new Date(0),
+    };
 
     it('adds the user and passes the id, the user id and the caller to the service', async () => {
       clientsService.addManager.mockResolvedValue(added);

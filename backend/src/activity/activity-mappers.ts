@@ -197,3 +197,11 @@ export const noteUpdated: ActivityMapper = (context) =>
 export const noteDeleted: ActivityMapper = (context) => [
   { action: 'DELETE', entity: 'Note', entityId: paramId(context, 'id') },
 ];
+
+export const userDisabled: ActivityMapper = (context) => [
+  { action: 'DISABLE', entity: 'User', entityId: paramId(context, 'id') },
+];
+
+export const userEnabled: ActivityMapper = (context) => [
+  { action: 'ENABLE', entity: 'User', entityId: paramId(context, 'id') },
+];

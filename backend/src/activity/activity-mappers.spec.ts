@@ -11,6 +11,8 @@ import {
   managerRemoved,
   noteCreated,
   noteDeleted,
+  userDisabled,
+  userEnabled,
   noteUpdated,
   taskCreated,
   taskStatusChanged,
@@ -256,6 +258,13 @@ describe('activity mappers', () => {
     });
   });
 
+  it('users: disabling and enabling have no details', () => {
+    const context = ctx({ params: { id: '3' } });
+
+    expect(userDisabled(context)).toEqual([{ action: 'DISABLE', entity: 'User', entityId: 3 }]);
+    expect(userEnabled(context)).toEqual([{ action: 'ENABLE', entity: 'User', entityId: 3 }]);
+  });
+
   describe('entity ids that cannot be read', () => {
     it('leaves entityId undefined for a response without a usable id, so the draft can be dropped', () => {
       expect(clientCreated(ctx({ response: undefined }))[0].entityId).toBeUndefined();
@@ -309,6 +318,8 @@ describe('activity mappers', () => {
       noteCreated,
       noteUpdated,
       noteDeleted,
+      userDisabled,
+      userEnabled,
     };
 
     it.each(Object.entries(everyMapper))(

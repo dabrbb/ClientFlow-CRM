@@ -24,6 +24,7 @@ const manager = (overrides: Partial<ClientManager> = {}): ClientManager => ({
   id: 3,
   name: 'Anna Petrova',
   role: 'MANAGER',
+  disabled: false,
   assignedAt: '2026-12-01T10:00:00.000Z',
   ...overrides,
 });

@@ -84,7 +84,7 @@ export class TasksController {
   @ApiError(400, "Invalid body, or the new assignee is not assigned to the deal's client")
   @ApiError(403, 'A manager handed a task without a deal to someone else')
   @ApiError(404, 'The task or the new assignee does not exist, or the caller may not see the task')
-  @ApiError(409, 'Reopening a task whose assignee no longer works with the client')
+  @ApiError(409, 'Reopening a task whose assignee no longer works with the client or is disabled')
   async update(
     @Param('id', ParseIdPipe) id: number,
     @Body(NonEmptyBodyPipe) dto: UpdateTaskDto,
@@ -104,7 +104,7 @@ export class TasksController {
   })
   @ApiOkResponse({ type: TaskResponseDto })
   @ApiErrors(400, 404)
-  @ApiError(409, 'Reopening a task whose assignee no longer works with the client')
+  @ApiError(409, 'Reopening a task whose assignee no longer works with the client or is disabled')
   async updateStatus(
     @Param('id', ParseIdPipe) id: number,
     @Body() dto: UpdateTaskStatusDto,

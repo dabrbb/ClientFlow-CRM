@@ -238,7 +238,7 @@ export class ClientsController {
   @ApiCreatedResponse({ type: ClientManagerResponseDto })
   @ApiError(400)
   @ApiError(404, 'The client is not visible to the caller, or the user does not exist')
-  @ApiError(409, 'The user is already assigned to the client')
+  @ApiError(409, 'The user is already assigned to the client, or is disabled')
   async addManager(
     @Param('id', ParseIdPipe) id: number,
     @Body() dto: AddManagerDto,
