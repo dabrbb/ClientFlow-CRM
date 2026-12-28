@@ -2,7 +2,7 @@ import { Prisma, PrismaClient, Role } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { SeedAdminConfig } from 'src/seed/seed-config';
 
-// The same cost as AuthService.register. It is repeated here on purpose: the seed must not
+// The same cost as AuthService.acceptInvitation. It is repeated here on purpose: the seed must not
 // depend on, or change, the auth module.
 export const BCRYPT_COST = 12;
 
@@ -48,7 +48,7 @@ export async function ensureAdmin(
       throw error;
     }
 
-    // A parallel run (or a registration) created the user between our check and our insert;
+    // A parallel run (or an accepted invitation) created the user between our check and our insert;
     // the unique index rejected the second one. That is the same outcome as "already exists".
     const winnerRole = await findRole(prisma, admin.email);
     if (!winnerRole) {

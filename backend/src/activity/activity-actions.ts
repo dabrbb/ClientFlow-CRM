@@ -14,9 +14,10 @@ export const ACTIVITY_ACTIONS = [
   'REMOVE_MANAGER',
   'DISABLE',
   'ENABLE',
+  'REVOKE',
 ] as const;
 
-export const ACTIVITY_ENTITIES = ['Client', 'Deal', 'Task', 'Note', 'User'] as const;
+export const ACTIVITY_ENTITIES = ['Client', 'Deal', 'Task', 'Note', 'User', 'Invitation'] as const;
 
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];

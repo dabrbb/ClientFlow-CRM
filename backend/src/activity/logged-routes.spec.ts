@@ -11,6 +11,7 @@ import { DashboardController } from 'src/dashboard/dashboard.controller';
 import { DealsController } from 'src/deals/deals.controller';
 import { NotesController } from 'src/notes/notes.controller';
 import { TasksController } from 'src/tasks/tasks.controller';
+import { InvitationsController } from 'src/invitations/invitations.controller';
 import { UsersController } from 'src/users/users.controller';
 
 // A guard against forgetting the audit: every route that changes data must be logged, so a new
@@ -24,10 +25,11 @@ const CONTROLLERS = [
   DealsController,
   NotesController,
   TasksController,
+  InvitationsController,
   UsersController,
 ];
 
-// Excluded on purpose: login, register, logout and refresh are not logged (no signed-in user on
+// Excluded on purpose: login, invitation links, logout and refresh are not logged (no signed-in user on
 // login, and credentials must never be near the log).
 const NOT_LOGGED = [AuthController];
 

@@ -6,7 +6,7 @@ The project overview, the architecture diagram, the roadmap and the **Docker Com
 
 ## What it does
 
-- **Authentication.** Register, login, logout and refresh. Short-lived access token plus a refresh token that is rotated on every refresh. Roles: `ADMIN` and `MANAGER`.
+- **Authentication.** Login, logout and refresh; accounts by invitation only. Short-lived access token plus a refresh token that is rotated on every refresh. Roles: `ADMIN` and `MANAGER`.
 - **Clients.** Created by an admin into a pool; a manager takes a client from the pool, and several managers can work on one client. Pagination, search, filters and sorting. A client can be **archived** and **restored** (see [Archiving clients](#archiving-clients)).
 - **Deals.** Linked to a client, with stages `NEW`, `QUALIFICATION`, `NEGOTIATION`, `WON`, `LOST` (`WON` and `LOST` are final) and an optional expected close date.
 - **Tasks.** Assigned to a user, optionally linked to a deal, with a status endpoint and a `?mine=true` filter.
@@ -46,13 +46,22 @@ Every error, whoever raises it, leaves the API in one shape:
 ```
 
 - `error` is the HTTP reason phrase; `path` is the request URL; `message` is a string, or a list of strings for validation errors (400).
-- **Statuses.** 400 invalid input (also a non-numeric id in the path); 401 missing, invalid or expired token; 403 not allowed for your role; 404 not found or not visible to you; 409 conflict with the current state; 429 too many sign-in or registration attempts; 413 request body over 100 KB; 415 unsupported charset or compression of the body; 500 unexpected error.
-- **Limits on attempts.** `POST /auth/login`: 10 in 5 minutes for one email (in any letter case) and 100 from one address. `POST /auth/register`: 20 in an hour from one address. Successful requests count too. Over the limit the answer is a 429 with a `Retry-After` header, and the route opens again after the same time. Nothing else is limited. The counters live in the memory of the process: a restart clears them, and several instances would count separately.
+- **Statuses.** 400 invalid input (also a non-numeric id in the path); 401 missing, invalid or expired token; 403 not allowed for your role; 404 not found or not visible to you; 409 conflict with the current state; 429 too many attempts; 413 request body over 100 KB; 415 unsupported charset or compression of the body; 500 unexpected error.
+- **Limits on attempts.** `POST /auth/login`: 10 in 5 minutes for one email (in any letter case) and 100 from one address. `POST /auth/invitation/accept`: 20 in an hour from one address; `/auth/invitation/check`: 100 in 5 minutes. Successful requests count too. Over the limit the answer is a 429 with a `Retry-After` header, and the route opens again after the same time. Nothing else is limited. The counters live in the memory of the process: a restart clears them, and several instances would count separately.
 - **Security headers.** Every answer carries the headers of `helmet` (Content-Security-Policy, `X-Content-Type-Options` and others). `Strict-Transport-Security` is left to the server that adds HTTPS.
-- **Database errors.** A unique-constraint violation is a 409 (`A record with the same unique value already exists`), also when two requests race, for example two simultaneous registrations of one email. A missing record reported by the database is a 404 (`Record not found`). The texts are fixed: column names and values never reach the client.
+- **Database errors.** A unique-constraint violation is a 409 (`A record with the same unique value already exists`), also when two requests race, for example an invited email that got an account a moment earlier. A missing record reported by the database is a 404 (`Record not found`). The texts are fixed: column names and values never reach the client.
 - **Unexpected errors** are a 500 with `Internal server error`. The real error and its stack are written only to the server log.
 - **`PATCH` bodies.** An update must contain at least one field (an empty object or an array is a 400), and `null` is rejected for required fields (for example a client `name` or `status`, a deal `title`, a task `status`). For fields that may be empty, `null` clears the value (for example a client `phone`, a task `dueDate`).
 - **Spaces around a text** (names, titles, descriptions, phones, notes) are removed before its length is checked, so a name made only of spaces is a 400. Passwords are kept as typed.
+
+## Invitations
+
+There is no open registration. An admin sends `POST /invitations` with an email and, if needed, a role (`MANAGER` by default), and gets the secret of a link. The API sends no email: the admin passes the link on. The invited person sends the secret with a name and a password to `POST /auth/invitation/accept` and is signed in.
+
+- **The secret is shown once.** It is 256 random bits, and the database holds only its SHA-256 hash (`Invitation.tokenHash`), so a copy of the database holds no working links. It travels in the request body, never in an address, so it stays out of server logs.
+- **When it works.** Once, for 7 days, and only while the admin who made it is an active admin. The email and the role come from the invitation. Inviting the same email again makes the earlier link stop working.
+- **When it does not.** Wrong, expired, used and revoked links all get the same 404. An email that already has an account is a 409, both when inviting and when accepting.
+- **At the same moment.** When one link is accepted twice at once, one account is created and the other request gets a 404.
 
 ## Disabling a user
 
@@ -78,12 +87,13 @@ Clients are never physically deleted. Archiving sets `Client.deletedAt`, and res
 
 ## API
 
-`GET /`, `POST /auth/register` and `POST /auth/login` are public. `POST /auth/refresh` takes the **refresh** token in `Authorization: Bearer <token>`; every other route takes the **access** token the same way. Request and response schemas are in Swagger UI.
+`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token in `Authorization: Bearer <token>`; every other route takes the **access** token the same way. Request and response schemas are in Swagger UI.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
 | GET | `/` | public | Health check: `name`, `status`, `version` |
-| POST | `/auth/register` | public | Create an account (role `MANAGER`), returns tokens and the user |
+| POST | `/auth/invitation/check` | public | Whom an invitation is for: `email`, `role`, `expiresAt` |
+| POST | `/auth/invitation/accept` | public | Create the account of an invitation, returns tokens and the user |
 | POST | `/auth/login` | public | Log in, returns tokens |
 | POST | `/auth/refresh` | refresh token | Exchange a refresh token for a new pair |
 | POST | `/auth/logout` | signed in | End the refresh session (send the access token) |
@@ -92,6 +102,9 @@ Clients are never physically deleted. Archiving sets `Client.deletedAt`, and res
 | GET | `/users` | **ADMIN** | All users |
 | POST | `/users/:id/disable` | **ADMIN** | Disable a user (see [Disabling a user](#disabling-a-user)) |
 | POST | `/users/:id/enable` | **ADMIN** | Enable a disabled user again |
+| POST | `/invitations` | **ADMIN** | Invite a person (see [Invitations](#invitations)) |
+| GET | `/invitations` | **ADMIN** | Open invitations, expired ones included |
+| DELETE | `/invitations/:id` | **ADMIN** | Revoke an invitation |
 | POST | `/clients` | **ADMIN** | Create a client; it lands in the pool |
 | GET | `/clients` | signed in | Your clients (an admin: all): `page`, `limit`, `search`, `status`, `createdAfter`, `managerId`, `sort`, `order` |
 | GET | `/clients/pool` | signed in | Unassigned clients, short card: `page`, `limit` |
@@ -158,13 +171,13 @@ Read from `backend/.env` (copy `.env.example`) and validated at startup: the app
 
 ### The first admin
 
-There is no API to make someone an admin: create the first one with the [seed](#seed). (A manual alternative is to register, promote the user in the database with `UPDATE "User" SET role = 'ADMIN' WHERE email = '...'` and log in again, because the role is stored in the token.)
+Create the first admin with the [seed](#seed). It can invite others as admins (`"role": "ADMIN"`). An existing user is promoted in the database: `UPDATE "User" SET role = 'ADMIN' WHERE email = '...'`.
 
 ### User emails and letter case
 
-One mailbox is one account: `Anna@Example.com` and `anna@example.com` are the same user. `POST /auth/register`, `POST /auth/login` and the seed put the address in lower case before anything else, so it is stored, returned and compared in lower case and people can sign in with any case. Spaces around an address are not removed: the API answers 400 (the seed does trim `SEED_ADMIN_EMAIL`). The e-mail of a **client** is a plain contact field and is kept as typed.
+One mailbox is one account: `Anna@Example.com` and `anna@example.com` are the same user. `POST /invitations`, `POST /auth/login` and the seed put the address in lower case before anything else, so it is stored, returned and compared in lower case and people can sign in with any case. Spaces around an address are not removed: the API answers 400 (the seed does trim `SEED_ADMIN_EMAIL`). The e-mail of a **client** is a plain contact field and is kept as typed.
 
-The database holds the same rule. The migration `20261225214500_lowercase_user_email` puts the existing addresses in lower case and adds `CHECK (email = lower(email))`; the unique index stays. An `UPDATE` or `INSERT` by hand with capital letters is refused, and a `WHERE email = '...'` must be in lower case. Deploy the migration together with this version of the API: an older version answers 500 when someone registers with capital letters.
+The database holds the same rule. The migration `20261225214500_lowercase_user_email` puts the existing addresses in lower case and adds `CHECK (email = lower(email))`; the unique index stays. An `UPDATE` or `INSERT` by hand with capital letters is refused, and a `WHERE email = '...'` must be in lower case. Deploy the migration together with this version of the API: an older version, which still had an open registration, answers 500 to an address with capital letters.
 
 **Before you upgrade: look for duplicates.** Run this query on the database you are about to upgrade, before `docker compose up --build` (or `prisma migrate deploy`). It only reads. No rows means that no duplicates block the migration; otherwise resolve them first (steps 2 and 3 below).
 
@@ -283,10 +296,10 @@ The log shows what happened, for example `Admin admin@example.com: created` or `
 
 ### Demo data
 
-**Before you run it:** the demo needs the admin (the seed creates it) and uses the **managers that already exist**. It does not create users. For the full demo, register the managers first, then run the seed with `SEED_DEMO=true`:
+**Before you run it:** the demo needs the admin (the seed creates it) and uses the **managers that already exist**. It does not create users. For the full demo, invite the managers first, then run the seed with `SEED_DEMO=true`:
 
 1. Start the stack and create the admin (the commands above).
-2. Register one to three managers with `POST /auth/register` (new users are managers). Swagger needs `NODE_ENV=development` for the API, see the [root README](../README.md#swagger).
+2. Create one to three managers: as the admin send `POST /invitations` with `{ "email": "..." }`, then `POST /auth/invitation/accept` with the `token` from the answer, a `name` and a `password`. Swagger needs `NODE_ENV=development` for the API, see the [root README](../README.md#swagger).
 3. Run the seed again with `-e SEED_DEMO=true`.
 
 **What is created.** 8 clients, 11 deals in every stage, tasks and notes, all created by the admin, with dates relative to the moment you run it:
@@ -384,9 +397,9 @@ Things to know before you run it:
 
 - **Parallel runs.** Two demo runs started at the same moment can both create the clients: the client table has no unique e-mail, and the seed takes no lock. The demo is a manual one-off command; do not run it twice at once.
 - **A client's kit is skipped as a whole.** If a demo client exists, its deals, tasks, notes and manager links are not added, repaired or changed, even if they are missing. A client you create by hand with a marker e-mail makes the seed skip that client.
-- **Running the demo without managers** gives the simplified set from the table above, and managers registered later are **not** added to the existing clients by a rerun. To get the full demo, remove the demo data (script above) and run the seed again after the managers exist.
+- **Running the demo without managers** gives the simplified set from the table above, and managers who join later are **not** added to the existing clients by a rerun. To get the full demo, remove the demo data (script above) and run the seed again after the managers exist.
 - **Dates depend on the launch day.** The clients' ages, the deal dates and the task due **today** are computed from the moment the seed runs. The "today" task is due that day only and is not refreshed by a rerun.
-- **Personal tasks of managers** are matched by assignee and title: a manager registered after the first run gets their personal task on a rerun, even though the clients are skipped.
+- **Personal tasks of managers** are matched by assignee and title: a manager who joined after the first run gets their personal task on a rerun, even though the clients are skipped.
 - **Verification.** The layouts for exactly 1 and 2 managers are covered by unit tests; the live checks against a real database ran with 0 and 3 managers.
 
 ## Commands

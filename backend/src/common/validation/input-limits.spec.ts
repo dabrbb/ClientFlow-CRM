@@ -1,7 +1,8 @@
 import { Type, ValidationPipe } from '@nestjs/common';
 import { GetActivityQueryDto } from 'src/activity/dto/get-activity-query.dto';
 import { LoginDto } from 'src/auth/dto/login.dto';
-import { RegisterDto } from 'src/auth/dto/register.dto';
+import { AcceptInvitationDto } from 'src/auth/dto/accept-invitation.dto';
+import { CreateInvitationDto } from 'src/invitations/dto/create-invitation.dto';
 import { AddManagerDto } from 'src/clients/dto/add-manager.dto';
 import { CreateClientDto } from 'src/clients/dto/create-client.dto';
 import { GetClientsQueryDto } from 'src/clients/dto/get-clients-query.dto';
@@ -35,7 +36,7 @@ const messagesFor = async (metatype: Type, body: Fields): Promise<unknown> => {
 
 const TASK = { title: 'Call', assigneeId: 2 };
 const DEAL = { title: 'Deal', clientId: 5 };
-const USER = { name: 'Anna', email: 'anna@example.com', password: 'secret123' };
+const PERSON = { token: 'link', name: 'Anna', password: 'secret123' };
 
 describe('ids and pages', () => {
   // Query values arrive as text, body values as numbers.
@@ -96,7 +97,7 @@ describe('ids and pages', () => {
 
 describe('text the database cannot hold', () => {
   const fields: [string, Type, string, Fields][] = [
-    ['RegisterDto', RegisterDto, 'name', USER],
+    ['AcceptInvitationDto', AcceptInvitationDto, 'name', PERSON],
     ['CreateClientDto', CreateClientDto, 'name', {}],
     ['CreateClientDto', CreateClientDto, 'phone', { name: 'Acme' }],
     ['UpdateClientDto', UpdateClientDto, 'name', {}],
@@ -151,8 +152,8 @@ describe('text the database cannot hold', () => {
     'is refused in the email %j by the email rule itself',
     async (email) => {
       for (const [dto, rest] of [
-        [RegisterDto, USER],
-        [LoginDto, USER],
+        [CreateInvitationDto, {}],
+        [LoginDto, { password: 'secret123' }],
         [CreateClientDto, { name: 'Acme' }],
         [UpdateClientDto, {}],
       ] as [Type, Fields][]) {
@@ -166,7 +167,9 @@ describe('text the database cannot hold', () => {
   it('is left alone in a password, which is only ever stored as a hash', async () => {
     const password = 'secret\x00123';
 
-    await expect(parse(RegisterDto, { ...USER, password })).resolves.toMatchObject({ password });
+    await expect(parse(AcceptInvitationDto, { ...PERSON, password })).resolves.toMatchObject({
+      password,
+    });
   });
 });
 
@@ -200,7 +203,7 @@ describe('the last year of a date-time', () => {
 
 describe('spaces around a text', () => {
   const fields: [string, Type, string, Fields, number][] = [
-    ['RegisterDto', RegisterDto, 'name', USER, 50],
+    ['AcceptInvitationDto', AcceptInvitationDto, 'name', PERSON, 50],
     ['CreateClientDto', CreateClientDto, 'name', {}, 100],
     ['CreateClientDto', CreateClientDto, 'phone', { name: 'Acme' }, 30],
     ['UpdateClientDto', UpdateClientDto, 'name', {}, 100],
@@ -245,7 +248,9 @@ describe('spaces around a text', () => {
   it('are kept in a password', async () => {
     const password = '  secret  ';
 
-    await expect(parse(RegisterDto, { ...USER, password })).resolves.toMatchObject({ password });
+    await expect(parse(AcceptInvitationDto, { ...PERSON, password })).resolves.toMatchObject({
+      password,
+    });
   });
 
   it('are kept in a search, which is not stored', async () => {

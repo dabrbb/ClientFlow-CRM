@@ -1,14 +1,15 @@
 import {
-  ConflictException,
   ForbiddenException,
   HttpException,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { Prisma, Role, User } from '@prisma/client';
+import { Invitation, Role, User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { InvitationsService } from 'src/invitations/invitations.service';
 import { UsersService } from 'src/users/users.service';
 import { AuthService } from './auth.service';
 import { PASSWORD_HASH_COST, UNKNOWN_USER_HASH } from './password-hash';
@@ -71,8 +72,13 @@ describe('AuthService', () => {
   const usersService = {
     getUserByEmail: jest.fn<Promise<User | null>, [string]>(),
     getUserById: jest.fn<Promise<User>, [number]>(),
-    createUser: jest.fn<Promise<User>, [Prisma.UserCreateInput]>(),
     updateRefreshToken: jest.fn<Promise<User>, [number, string | null]>(),
+  };
+
+  const invitation = { id: 3, email: 'new@example.com', role: Role.ADMIN } as Invitation;
+  const invitationsService = {
+    getUsable: jest.fn<Promise<Invitation>, [string]>(),
+    accept: jest.fn<Promise<User>, [Invitation, Pick<User, 'name' | 'passwordHash'>]>(),
   };
 
   const configService = {
@@ -92,6 +98,7 @@ describe('AuthService', () => {
     jest.clearAllMocks();
     storedRefreshHash = null;
 
+    invitationsService.getUsable.mockResolvedValue(invitation);
     usersService.getUserByEmail.mockResolvedValue(makeUser());
     usersService.getUserById.mockImplementation((id) =>
       Promise.resolve(makeUser({ id, hashedRefreshToken: storedRefreshHash })),
@@ -106,6 +113,7 @@ describe('AuthService', () => {
         AuthService,
         JwtService,
         { provide: UsersService, useValue: usersService },
+        { provide: InvitationsService, useValue: invitationsService },
         { provide: ConfigService, useValue: configService },
       ],
     }).compile();
@@ -114,36 +122,33 @@ describe('AuthService', () => {
     jwtService = moduleRef.get(JwtService);
   });
 
-  describe('register', () => {
-    const dto = { name: 'New User', email: 'new@example.com', password: 'a-strong-password' };
+  describe('acceptInvitation', () => {
+    const dto = { token: 'secret-of-the-link', name: 'New User', password: 'a-strong-password' };
 
-    it('rejects an email that is already taken', async () => {
-      usersService.getUserByEmail.mockResolvedValue(makeUser({ email: dto.email }));
+    it('hashes nothing and creates nobody when the link does not work', async () => {
+      invitationsService.getUsable.mockRejectedValue(new NotFoundException());
 
-      await expect(service.register(dto)).rejects.toThrow(ConflictException);
+      await expect(service.acceptInvitation(dto)).rejects.toThrow(NotFoundException);
 
-      expect(usersService.createUser).not.toHaveBeenCalled();
+      expect(invitationsService.accept).not.toHaveBeenCalled();
       expect(usersService.updateRefreshToken).not.toHaveBeenCalled();
     });
 
     it('stores a cost-12 bcrypt hash of the password, never the password itself', async () => {
-      usersService.getUserByEmail.mockResolvedValue(null);
-      usersService.createUser.mockImplementation((data) =>
-        Promise.resolve(makeUser({ id: 5, email: data.email, name: data.name })),
-      );
+      invitationsService.accept.mockResolvedValue(makeUser({ id: 5 }));
 
-      await service.register(dto);
+      await service.acceptInvitation(dto);
 
-      const [data] = usersService.createUser.mock.calls[0];
-      expect(data).toMatchObject({ name: dto.name, email: dto.email });
-      expect(data.passwordHash).not.toBe(dto.password);
-      expect(data.passwordHash).toMatch(/^\$2[aby]\$12\$/);
-      await expect(bcrypt.compare(dto.password, data.passwordHash)).resolves.toBe(true);
+      expect(invitationsService.getUsable).toHaveBeenCalledWith(dto.token);
+      const [accepted, person] = invitationsService.accept.mock.calls[0];
+      expect(accepted).toBe(invitation);
+      expect(person.name).toBe(dto.name);
+      expect(person.passwordHash).toMatch(/^\$2[aby]\$12\$/);
+      await expect(bcrypt.compare(dto.password, person.passwordHash)).resolves.toBe(true);
     });
 
     it('returns tokens and a public user without any secret fields', async () => {
-      usersService.getUserByEmail.mockResolvedValue(null);
-      usersService.createUser.mockResolvedValue(
+      invitationsService.accept.mockResolvedValue(
         makeUser({
           id: 5,
           passwordHash: 'secret-password-hash',
@@ -151,7 +156,7 @@ describe('AuthService', () => {
         }),
       );
 
-      const result = await service.register(dto);
+      const result = await service.acceptInvitation(dto);
 
       expect(result.accessToken).toEqual(expect.any(String));
       expect(result.refreshToken).toEqual(expect.any(String));
@@ -165,10 +170,9 @@ describe('AuthService', () => {
     });
 
     it('stores a hash of the new refresh token for the new user', async () => {
-      usersService.getUserByEmail.mockResolvedValue(null);
-      usersService.createUser.mockResolvedValue(makeUser({ id: 5 }));
+      invitationsService.accept.mockResolvedValue(makeUser({ id: 5 }));
 
-      const { refreshToken } = await service.register(dto);
+      const { refreshToken } = await service.acceptInvitation(dto);
 
       expect(usersService.updateRefreshToken).toHaveBeenCalledWith(5, expect.any(String));
       await expect(bcrypt.compare(signatureOf(refreshToken), storedRefreshHash!)).resolves.toBe(

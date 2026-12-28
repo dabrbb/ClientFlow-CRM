@@ -8,6 +8,7 @@ import {
   Client,
   ClientStatus,
   DealStage,
+  Invitation,
   Prisma,
   Role,
   Task,
@@ -29,6 +30,11 @@ import { PoolClientDto, PoolResponseDto } from 'src/clients/dto/pool-response.dt
 import { ClientShortDto } from 'src/deals/dto/client-short.dto';
 import { DealResponseDto } from 'src/deals/dto/deal-response.dto';
 import { NoteResponseDto } from 'src/notes/dto/note-response.dto';
+import { InvitationInfoDto } from 'src/auth/dto/auth-response.dto';
+import {
+  CreatedInvitationResponseDto,
+  InvitationResponseDto,
+} from 'src/invitations/dto/invitation-response.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TaskCreatedResponseDto } from 'src/tasks/dto/task-created-response.dto';
 import { TaskResponseDto } from 'src/tasks/dto/task-response.dto';
@@ -45,7 +51,7 @@ interface Schema {
 const STATUS_TABLE: Record<string, [success: number, errors: number[]]> = {
   'GET /': [200, []],
   'POST /auth/login': [200, [400, 401, 403, 429]],
-  'POST /auth/register': [201, [400, 409, 429]],
+  'POST /auth/invitation/accept': [201, [400, 404, 409, 429]],
   'POST /auth/logout': [200, [401]],
   'POST /auth/refresh': [200, [401, 403, 404]],
   'GET /users/me': [200, [401, 404]],
@@ -78,6 +84,10 @@ const STATUS_TABLE: Record<string, [success: number, errors: number[]]> = {
   'DELETE /notes/{id}': [204, [400, 401, 403, 404]],
   'GET /dashboard': [200, [401]],
   'GET /activity': [200, [400, 401, 403]],
+  'POST /invitations': [201, [400, 401, 403, 409]],
+  'GET /invitations': [200, [401, 403]],
+  'DELETE /invitations/{id}': [204, [400, 401, 403, 404]],
+  'POST /auth/invitation/check': [200, [400, 404, 429]],
   'POST /users/{id}/disable': [200, [400, 401, 403, 404, 409]],
   'POST /users/{id}/enable': [200, [400, 401, 403, 404, 409]],
 };
@@ -95,6 +105,19 @@ const aUser: User = {
   createdAt: aDate,
   updatedAt: aDate,
 };
+
+const anInvitation: Invitation = {
+  id: 4,
+  email: 'anna@example.com',
+  role: Role.MANAGER,
+  tokenHash: 'x',
+  expiresAt: aDate,
+  acceptedAt: null,
+  revokedAt: null,
+  createdAt: aDate,
+  createdById: 1,
+};
+const invitationWithAuthor = { ...anInvitation, createdBy: { id: 1, name: 'Admin' } };
 
 const aClient: Client = {
   id: 5,
@@ -129,6 +152,11 @@ describe('The documented contract against the real code', () => {
   let document: OpenAPIObject;
 
   const prisma = {
+    $transaction: jest.fn<Promise<unknown>, [(tx: unknown) => Promise<unknown>]>(),
+    invitation: {
+      findFirst: jest.fn<Promise<unknown>, [Prisma.InvitationFindFirstArgs]>(),
+      updateMany: jest.fn<Promise<Prisma.BatchPayload>, [Prisma.InvitationUpdateManyArgs]>(),
+    },
     user: {
       findUnique: jest.fn<Promise<User | null>, [Prisma.UserFindUniqueArgs]>(),
       // Only the token check reads this way.
@@ -235,6 +263,13 @@ describe('The documented contract against the real code', () => {
   describe('response classes list the keys of the objects they build', () => {
     it.each([
       ['UserResponseDto', new UserResponseDto(aUser)],
+      ['InvitationResponseDto', new InvitationResponseDto(invitationWithAuthor)],
+      [
+        'CreatedInvitationResponseDto',
+        new CreatedInvitationResponseDto(invitationWithAuthor, 'secret'),
+      ],
+      ['InvitationAuthorDto', new InvitationResponseDto(invitationWithAuthor).createdBy],
+      ['InvitationInfoDto', new InvitationInfoDto(anInvitation)],
       ['ColleagueResponseDto', new ColleagueResponseDto(aUser)],
       ['ClientResponseDto', new ClientResponseDto(aClient)],
       ['PoolClientDto', new PoolClientDto(aClient)],
@@ -321,19 +356,19 @@ describe('The documented contract against the real code', () => {
       expect(keysOf(res.body as object)).toEqual(schemaKeys('HealthResponseDto'));
     });
 
-    it('register, login, refresh and logout return the documented shapes', async () => {
-      prisma.user.findUnique.mockResolvedValue(null);
+    it('accepting, login, refresh and logout return the documented shapes', async () => {
+      prisma.invitation.findFirst.mockResolvedValue(anInvitation);
+      prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+      prisma.$transaction.mockImplementation((run) => run(prisma));
       prisma.user.create.mockResolvedValue(aUser);
       prisma.user.update.mockResolvedValue(aUser);
 
-      const registered = await request(app.getHttpServer())
-        .post('/auth/register')
-        .send(body)
+      const accepted = await request(app.getHttpServer())
+        .post('/auth/invitation/accept')
+        .send({ token: 'secret', name: body.name, password: body.password })
         .expect(201);
-      expect(keysOf(registered.body as object)).toEqual(schemaKeys('RegisterResponseDto'));
-      expect(keysOf((registered.body as { user: object }).user)).toEqual(
-        schemaKeys('RegisteredUserDto'),
-      );
+      expect(keysOf(accepted.body as object)).toEqual(schemaKeys('AcceptInvitationResponseDto'));
+      expect(keysOf((accepted.body as { user: object }).user)).toEqual(schemaKeys('NewUserDto'));
 
       prisma.user.findUnique.mockResolvedValue({
         ...aUser,

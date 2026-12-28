@@ -13,6 +13,8 @@ import {
   noteDeleted,
   userDisabled,
   userEnabled,
+  invitationCreated,
+  invitationRevoked,
   noteUpdated,
   taskCreated,
   taskStatusChanged,
@@ -265,6 +267,22 @@ describe('activity mappers', () => {
     expect(userEnabled(context)).toEqual([{ action: 'ENABLE', entity: 'User', entityId: 3 }]);
   });
 
+  it('invitations: the log gets the role, never the email or the secret of the link', () => {
+    const created = invitationCreated(
+      ctx({
+        body: { email: 'anna@example.com', role: 'ADMIN' },
+        response: { id: 4, email: 'anna@example.com', token: 'link' },
+      }),
+    );
+
+    expect(created).toEqual([
+      { action: 'CREATE', entity: 'Invitation', entityId: 4, details: { role: 'ADMIN' } },
+    ]);
+    expect(invitationRevoked(ctx({ params: { id: '4' } }))).toEqual([
+      { action: 'REVOKE', entity: 'Invitation', entityId: 4 },
+    ]);
+  });
+
   describe('entity ids that cannot be read', () => {
     it('leaves entityId undefined for a response without a usable id, so the draft can be dropped', () => {
       expect(clientCreated(ctx({ response: undefined }))[0].entityId).toBeUndefined();
@@ -320,6 +338,8 @@ describe('activity mappers', () => {
       noteDeleted,
       userDisabled,
       userEnabled,
+      invitationCreated,
+      invitationRevoked,
     };
 
     it.each(Object.entries(everyMapper))(

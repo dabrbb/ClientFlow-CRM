@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Role } from '@prisma/client';
+import { Invitation, Role } from '@prisma/client';
 
-// Schemas for Swagger only: AuthService returns plain objects of these shapes.
+// Schemas for Swagger only, except InvitationInfoDto: AuthService returns plain objects of these shapes.
 export class AuthTokensResponseDto {
   @ApiProperty({ description: 'Short-lived JWT for the Authorization header of every request' })
   accessToken!: string;
@@ -14,7 +14,7 @@ export class AuthTokensResponseDto {
   refreshToken!: string;
 }
 
-export class RegisteredUserDto {
+export class NewUserDto {
   @ApiProperty({ example: 12 })
   id!: number;
 
@@ -28,7 +28,24 @@ export class RegisteredUserDto {
   role!: Role;
 }
 
-export class RegisterResponseDto extends AuthTokensResponseDto {
-  @ApiProperty({ type: RegisteredUserDto })
-  user!: RegisteredUserDto;
+export class AcceptInvitationResponseDto extends AuthTokensResponseDto {
+  @ApiProperty({ type: NewUserDto })
+  user!: NewUserDto;
+}
+
+export class InvitationInfoDto {
+  constructor({ email, role, expiresAt }: Invitation) {
+    this.email = email;
+    this.role = role;
+    this.expiresAt = expiresAt;
+  }
+
+  @ApiProperty({ format: 'email', example: 'anna@example.com' })
+  readonly email: string;
+
+  @ApiProperty({ enum: Role, enumName: 'Role' })
+  readonly role: Role;
+
+  @ApiProperty({ format: 'date-time' })
+  readonly expiresAt: Date;
 }

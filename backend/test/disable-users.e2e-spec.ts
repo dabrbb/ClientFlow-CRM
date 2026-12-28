@@ -1,6 +1,6 @@
 import { Role } from '@prisma/client';
 import request from 'supertest';
-import { createActor, createWorkspace, idsOf } from './support/actors';
+import { createAccount, createActor, createWorkspace, idsOf } from './support/actors';
 import { E2eApp, startE2eApp } from './support/e2e-app';
 
 const ZOE = { name: 'Zoe', email: 'zoe@example.com', password: 'secret123' };
@@ -24,17 +24,17 @@ describe('Disabling users (e2e)', () => {
 
   it('ends every way in at once, and enabling asks for a new sign-in', async () => {
     const admin = await createActor(e2e, 'Admin', Role.ADMIN);
-    const registered = await http().post('/auth/register').send(ZOE).expect(201);
-    const { accessToken, refreshToken, user } = registered.body as {
+    const id = await createAccount(e2e, ZOE);
+    const signedIn = await login().expect(200);
+    const { accessToken, refreshToken } = signedIn.body as {
       accessToken: string;
       refreshToken: string;
-      user: { id: number };
     };
     await withToken('get', '/users/me', accessToken).expect(200);
 
-    await admin.post(`/users/${user.id}/disable`).expect(200);
+    await admin.post(`/users/${id}/disable`).expect(200);
 
-    const stored = await e2e.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const stored = await e2e.prisma.user.findUniqueOrThrow({ where: { id } });
     expect(stored.hashedRefreshToken).toBeNull();
 
     await withToken('get', '/users/me', accessToken).expect(401);
@@ -42,7 +42,7 @@ describe('Disabling users (e2e)', () => {
     await login().expect(403);
     await login('wrong').expect(401);
 
-    await admin.post(`/users/${user.id}/enable`).expect(200);
+    await admin.post(`/users/${id}/enable`).expect(200);
 
     await withToken('post', '/auth/refresh', refreshToken).expect(403);
     await login().expect(200);

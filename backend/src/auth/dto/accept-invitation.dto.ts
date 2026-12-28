@@ -1,22 +1,25 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Length } from 'class-validator';
-import { IsEmailAddress } from 'src/common/validation/email-address.decorator';
 import { IsStorableText } from 'src/common/validation/storable-text.decorator';
-import { NormalizeEmail } from 'src/common/validation/normalize-email';
 import { Trim } from 'src/common/validation/trim.decorator';
 
-export class RegisterDto {
+export class InvitationTokenDto {
+  @ApiProperty({ description: 'The secret of the invitation link', maxLength: 100 })
+  @Trim()
+  @IsString()
+  @Length(1, 100)
+  @IsStorableText()
+  token!: string;
+}
+
+// The email and the role come from the invitation, so they cannot be chosen here.
+export class AcceptInvitationDto extends InvitationTokenDto {
   @ApiProperty({ minLength: 2, maxLength: 50, example: 'Anna Petrova' })
   @Trim()
   @IsString()
   @Length(2, 50)
   @IsStorableText()
   name!: string;
-
-  @ApiProperty({ format: 'email', example: 'anna@example.com' })
-  @NormalizeEmail()
-  @IsEmailAddress()
-  email!: string;
 
   @ApiProperty({ minLength: 6, maxLength: 32, example: 'secret123' })
   @IsString()

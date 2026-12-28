@@ -26,6 +26,7 @@ import { DashboardController } from 'src/dashboard/dashboard.controller';
 import { DealsController } from 'src/deals/deals.controller';
 import { NotesController } from 'src/notes/notes.controller';
 import { TasksController } from 'src/tasks/tasks.controller';
+import { InvitationsController } from 'src/invitations/invitations.controller';
 import { UsersController } from 'src/users/users.controller';
 import { BEARER_AUTH, REFRESH_BEARER_AUTH } from './setup-swagger';
 
@@ -41,6 +42,7 @@ const CONTROLLERS = [
   DealsController,
   NotesController,
   TasksController,
+  InvitationsController,
   UsersController,
 ];
 
@@ -163,9 +165,9 @@ describe('documented routes', () => {
   });
 
   it('finds the routes it is supposed to check', () => {
-    expect(ALL_ROUTES).toHaveLength(37);
+    expect(ALL_ROUTES).toHaveLength(41);
     // Without this the ParseIdPipe rule below could pass by finding nothing to check.
-    expect(ALL_ROUTES.filter((r) => hasParsedPathId(r.controller, r.name))).toHaveLength(19);
+    expect(ALL_ROUTES.filter((r) => hasParsedPathId(r.controller, r.name))).toHaveLength(20);
   });
 
   it('never uses the plain ParseIntPipe, which lets an id through that the database rejects', () => {

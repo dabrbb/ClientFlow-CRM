@@ -35,6 +35,7 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
   REMOVE_MANAGER: 'Manager removed',
   DISABLE: 'User disabled',
   ENABLE: 'User enabled',
+  REVOKE: 'Invitation revoked',
 };
 
 const ENTITY_LABELS: Record<ActivityEntity, string> = {
@@ -43,6 +44,7 @@ const ENTITY_LABELS: Record<ActivityEntity, string> = {
   Task: 'Tasks',
   Note: 'Notes',
   User: 'Users',
+  Invitation: 'Invitations',
 };
 
 // A year being typed passes through valid dates such as 0002-01-01. They stay in the box and are

@@ -54,6 +54,26 @@ model User {
 
   managedClients ClientManager[] @relation("ManagerUser")
   assignedLinks  ClientManager[] @relation("ManagerAssigner")
+
+  invitations Invitation[]
+}
+
+// The only way to get an account, apart from the seed. Rows are kept after use.
+model Invitation {
+  id          Int       @id @default(autoincrement())
+  email       String
+  role        Role
+  // SHA-256 of the secret in the link; the secret itself is not stored.
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  createdById Int
+  createdBy   User      @relation(fields: [createdById], references: [id])
+
+  @@index([email])
+  @@index([createdById])
 }
 
 model Client {

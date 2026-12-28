@@ -3,6 +3,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { InvitationsModule } from 'src/invitations/invitations.module';
 import { UsersModule } from 'src/users/users.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from 'src/prisma/prisma.module';
@@ -15,6 +16,7 @@ import { RATE_LIMITS } from './rate-limits';
   providers: [AuthService, JwtStrategy, RefreshTokenStrategy],
   imports: [
     UsersModule,
+    InvitationsModule,
     PrismaModule,
     ConfigModule,
     ThrottlerModule.forRoot(RATE_LIMITS),

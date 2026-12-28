@@ -4,6 +4,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
+import { InvitationsModule } from './invitations/invitations.module';
 import { UsersModule } from './users/users.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { ClientsModule } from './clients/clients.module';
@@ -22,6 +23,7 @@ import { ActivityModule } from './activity/activity.module';
     }),
     AuthModule,
     UsersModule,
+    InvitationsModule,
     PrismaModule,
     ClientsModule,
     DealsModule,

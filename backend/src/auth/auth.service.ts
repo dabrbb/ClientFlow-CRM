@@ -1,11 +1,7 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
-import { RegisterDto } from './dto/register.dto';
+import { AcceptInvitationDto } from './dto/accept-invitation.dto';
+import { InvitationsService } from 'src/invitations/invitations.service';
 import { UsersService } from 'src/users/users.service';
 import * as bcrypt from 'bcryptjs';
 import { Role, User } from '@prisma/client';
@@ -23,6 +19,7 @@ export interface Tokens {
 export class AuthService {
   constructor(
     private readonly usersService: UsersService,
+    private readonly invitationsService: InvitationsService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
   ) {}
@@ -37,21 +34,11 @@ export class AuthService {
     return tokens;
   }
 
-  async register(userDto: RegisterDto) {
-    const candidate = await this.usersService.getUserByEmail(userDto.email);
-
-    if (candidate) {
-      throw new ConflictException('User with this email already exists');
-    }
-
-    const passwordHash = await bcrypt.hash(userDto.password, PASSWORD_HASH_COST);
-
-    const { name, email } = userDto;
-    const user = await this.usersService.createUser({
-      name,
-      email,
-      passwordHash,
-    });
+  async acceptInvitation({ token, name, password }: AcceptInvitationDto) {
+    // Before the slow hash: a link that does not work costs nothing.
+    const invitation = await this.invitationsService.getUsable(token);
+    const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_COST);
+    const user = await this.invitationsService.accept(invitation, { name, passwordHash });
 
     const tokens = await this.generateTokens(user.id, user.email, user.role);
     await this.updateRefreshTokenHash(user.id, tokens.refreshToken);

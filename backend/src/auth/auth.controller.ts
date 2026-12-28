@@ -7,14 +7,19 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import { InvitationsService } from 'src/invitations/invitations.service';
 import { AuthService, Tokens } from './auth.service';
-import { RegisterDto } from './dto/register.dto';
+import { AcceptInvitationDto, InvitationTokenDto } from './dto/accept-invitation.dto';
 import { LoginDto } from './dto/login.dto';
-import { AuthTokensResponseDto, RegisterResponseDto } from './dto/auth-response.dto';
+import {
+  AcceptInvitationResponseDto,
+  AuthTokensResponseDto,
+  InvitationInfoDto,
+} from './dto/auth-response.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RateLimitGuard } from './guards/rate-limit.guard';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
-import { REGISTER_PER_IP } from './rate-limits';
+import { ACCEPT_PER_IP } from './rate-limits';
 import { CurrentRefreshUser, CurrentUser } from 'src/common/decorators/current-user.decorator';
 import type { JwtPayload, JwtRefreshPayload } from './interfaces/jwt-payload.interface';
 import { ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
@@ -23,7 +28,10 @@ import { BEARER_AUTH, REFRESH_BEARER_AUTH } from 'src/swagger/setup-swagger';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly invitationsService: InvitationsService,
+  ) {}
 
   @UseGuards(RateLimitGuard)
   @Post('login')
@@ -43,22 +51,40 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  // A POST with the secret in the body: a secret in the address would end up in server logs.
   @UseGuards(RateLimitGuard)
-  @Throttle({ ip: REGISTER_PER_IP })
   @SkipThrottle({ email: true })
-  @Post('register')
+  @Post('invitation/check')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Register a new user',
-    description:
-      'Creates a user with the MANAGER role and signs them in. There is no API to create an ' +
-      'admin: an admin is promoted directly in the database.',
+    summary: 'Look at an invitation',
+    description: 'For the page of the link: whom it is for. Changes nothing.',
   })
-  @ApiCreatedResponse({ type: RegisterResponseDto })
+  @ApiOkResponse({ type: InvitationInfoDto })
   @ApiError(400)
-  @ApiError(409, 'A user with this email already exists (also when two requests race)')
-  @ApiError(429, 'More than 20 registrations in an hour from one address')
-  async register(@Body() dto: RegisterDto): Promise<Tokens> {
-    return this.authService.register(dto);
+  @ApiError(404, 'The link is wrong, expired, used or revoked')
+  @ApiError(429, 'More than 100 requests in 5 minutes from one address')
+  async checkInvitation(@Body() { token }: InvitationTokenDto): Promise<InvitationInfoDto> {
+    return new InvitationInfoDto(await this.invitationsService.getUsable(token));
+  }
+
+  @UseGuards(RateLimitGuard)
+  @Throttle({ ip: ACCEPT_PER_IP })
+  @SkipThrottle({ email: true })
+  @Post('invitation/accept')
+  @ApiOperation({
+    summary: 'Create an account from an invitation',
+    description:
+      'The email and the role come from the invitation. Signs the new user in. The link works ' +
+      'once. An admin invites with POST /invitations; the first admin comes from the seed.',
+  })
+  @ApiCreatedResponse({ type: AcceptInvitationResponseDto })
+  @ApiError(400)
+  @ApiError(404, 'The link is wrong, expired, used or revoked')
+  @ApiError(409, 'A user with this email already exists')
+  @ApiError(429, 'More than 20 attempts in an hour from one address')
+  async acceptInvitation(@Body() dto: AcceptInvitationDto): Promise<Tokens> {
+    return this.authService.acceptInvitation(dto);
   }
 
   @UseGuards(JwtAuthGuard)

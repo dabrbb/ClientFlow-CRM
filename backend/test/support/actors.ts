@@ -1,5 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import request from 'supertest';
 import type { E2eApp } from './e2e-app';
 
@@ -11,8 +12,8 @@ export interface Actor {
   delete: (path: string) => request.Test;
 }
 
-// A user written straight to the table, with a valid access token. Registering one through the API
-// hashes a password, which is slow, and is covered by auth.e2e-spec.ts.
+// A user written straight to the table, with a valid access token. It has no password: to sign
+// in through the API use createAccount.
 export async function createActor(e2e: E2eApp, name: string, role: Role): Promise<Actor> {
   const email = `${name.toLowerCase()}@staff.example.com`;
   const { id } = await e2e.prisma.user.create({
@@ -72,3 +73,20 @@ export async function createWorkspace(e2e: E2eApp): Promise<Workspace> {
 
   return { admin, anna, boris, clientId, dealId, taskId, noteId };
 }
+
+export interface Account {
+  name: string;
+  email: string;
+  password: string;
+}
+
+// A user who can sign in. The cheap hash keeps the tests fast; the real cost is checked where an
+// account is made from an invitation.
+export const createAccount = async (
+  e2e: E2eApp,
+  { name, email, password }: Account,
+  role: Role = Role.MANAGER,
+): Promise<number> => {
+  const passwordHash = await bcrypt.hash(password, 4);
+  return (await e2e.prisma.user.create({ data: { name, email, role, passwordHash } })).id;
+};

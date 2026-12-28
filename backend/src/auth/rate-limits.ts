@@ -12,7 +12,7 @@ const MINUTE = 60_000;
 // against trying many emails: people behind one router or proxy share an address.
 export const LOGIN_PER_EMAIL = { limit: 10, ttl: 5 * MINUTE };
 export const LOGIN_PER_IP = { limit: 100, ttl: 5 * MINUTE };
-export const REGISTER_PER_IP = { limit: 20, ttl: 60 * MINUTE };
+export const ACCEPT_PER_IP = { limit: 20, ttl: 60 * MINUTE };
 
 // Guards run before the ValidationPipe, so the body is still whatever the client sent.
 function emailOf(req: Request): string | undefined {

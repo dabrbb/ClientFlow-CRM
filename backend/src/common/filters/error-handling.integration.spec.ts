@@ -205,39 +205,6 @@ describe('Error handling through the real AppModule', () => {
     });
   });
 
-  describe('two registrations of one email at the same time', () => {
-    const user: User = {
-      id: 10,
-      email: 'new@example.com',
-      name: 'New User',
-      passwordHash: 'hash',
-      hashedRefreshToken: null,
-      disabledAt: null,
-      role: Role.MANAGER,
-      createdAt: new Date(0),
-      updatedAt: new Date(0),
-    };
-
-    it('gives one 201 and one 409, never a 500', async () => {
-      // Both requests pass the "email is free" check; only the unique index stops the second.
-      prisma.user.findUnique.mockResolvedValue(null);
-      prisma.user.create.mockResolvedValueOnce(user).mockRejectedValueOnce(prismaError('P2002'));
-      prisma.user.update.mockResolvedValue(user);
-
-      const body = { name: 'New User', email: 'new@example.com', password: 'secret123' };
-      const results = await Promise.all([
-        http().post('/auth/register').send(body),
-        http().post('/auth/register').send(body),
-      ]);
-
-      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
-      const conflict = results.find((r) => r.status === 409);
-      expect(conflict?.body).toMatchObject({ statusCode: 409, error: 'Conflict' });
-      expect(JSON.stringify(conflict?.body)).not.toMatch(/raw prisma|target/i);
-      expect(loggerError).not.toHaveBeenCalled();
-    });
-  });
-
   // Each of these used to reach the database, fail there and come back as a 500.
   describe('values the database cannot take', () => {
     const BIG = 2147483648;
