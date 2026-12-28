@@ -144,7 +144,7 @@ describe('Activity log through the real AppModule', () => {
       prisma.task.findFirst.mockResolvedValue({
         id: 9,
         status: 'DONE',
-        assignee: { id: 3, name: 'Left', email: 'left@example.com', role: Role.MANAGER },
+        assignee: { id: 3, name: 'Left', role: Role.MANAGER },
         deal,
       });
       prisma.deal.findFirst.mockResolvedValue({

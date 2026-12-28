@@ -58,7 +58,7 @@ describe('TasksController (HTTP, no database)', () => {
       updatedAt: new Date(0),
       assigneeId: 2,
       dealId: null,
-      assignee: { id: 2, name: 'Manager', email: 'manager@example.com', role: Role.MANAGER },
+      assignee: { id: 2, name: 'Manager', role: Role.MANAGER },
       deal: null,
     });
 

@@ -11,9 +11,6 @@ export class NoteAuthorDto {
   @ApiProperty({ example: 'Anna Petrova' })
   name!: string;
 
-  @ApiProperty({ format: 'email' })
-  email!: string;
-
   @ApiProperty({ enum: Role, enumName: 'Role' })
   role!: Role;
 }
@@ -38,7 +35,6 @@ export class NoteResponseDto {
   author: {
     id: number;
     name: string;
-    email: string;
     role: Role;
   };
 

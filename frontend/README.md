@@ -461,8 +461,7 @@ The **Notes** section under the deal card (`NotesSection`) loads on its own once
 same for an open and a closed deal.
 
 - **A note** shows its author ("(You)" on your own), the date, "edited …" when it was changed later, and the
-  text with its line breaks. The text is always rendered as plain text, never as HTML. The author's email is in
-  the response but is not shown.
+  text with its line breaks. The text is always rendered as plain text, never as HTML.
 - **Add note.** 1 to 5000 characters after trimming (a counter appears from 4500). After a 201 the field is
   cleared and the list is loaded once. After an unknown outcome (network, timeout, 5xx) the text is **kept**, the
   list is loaded once and a warning asks to check it first: a second add would make a second note, so the request

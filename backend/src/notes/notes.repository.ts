@@ -8,7 +8,6 @@ export type NoteWithAuthor = Prisma.NoteGetPayload<{
       select: {
         id: true;
         name: true;
-        email: true;
         role: true;
       };
     };
@@ -20,7 +19,6 @@ const relations = {
     select: {
       id: true,
       name: true,
-      email: true,
       role: true,
     },
   },

@@ -16,15 +16,14 @@ const html = (resource: Partial<Props['resource']>, props: Partial<Props> = {}) 
       {...props}
     />,
   );
-const other = { id: 2, name: 'Boris', email: 'boris@example.com', role: 'MANAGER' as const };
+const other = { id: 2, name: 'Boris', role: 'MANAGER' as const };
 
 describe('NotesCard', () => {
-  it('shows the author, the text and a mark on my own notes, but no email', () => {
+  it('shows the author, the text and a mark on my own notes', () => {
     const out = html({ data: [note({ id: 2, author: other }), note()] });
     expect(out).toContain('Boris');
     expect(out).toContain('Called the client');
     expect(out.match(/\(You\)/g)).toHaveLength(1);
-    expect(out).not.toContain('@example.com');
   });
 
   it('keeps the order of the API and the line breaks', () => {

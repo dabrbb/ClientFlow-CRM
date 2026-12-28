@@ -871,8 +871,6 @@ export interface components {
             id: number;
             /** @example Anna Petrova */
             name: string;
-            /** Format: email */
-            email: string;
             role: components["schemas"]["Role"];
         };
         TaskDealDto: {
@@ -928,8 +926,6 @@ export interface components {
             id: number;
             /** @example Anna Petrova */
             name: string;
-            /** Format: email */
-            email: string;
             role: components["schemas"]["Role"];
         };
         NoteResponseDto: {

@@ -22,13 +22,12 @@ const open = task({ deal, title: 'Call <b>', dueDate: '2020-01-01T00:00:00.000Z'
 const done = task({ id: 2, deal, title: 'Finished', status: 'DONE' });
 
 describe('DealTasksCard', () => {
-  it('shows the open tasks with the due date and the assignee, never an email', () => {
+  it('shows the open tasks with the due date and the assignee', () => {
     const out = html({ data: [open, task({ id: 9, title: 'Elsewhere' })] });
     for (const text of ['Call &lt;b&gt;', 'Due 1 Jan 2020', 'Overdue', 'Ann (You)', 'To do']) {
       expect(out).toContain(text);
     }
     expect(out).not.toContain('Elsewhere');
-    expect(out).not.toContain('@example.com');
     expect(out).not.toContain('Show closed');
   });
 
