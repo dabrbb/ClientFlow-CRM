@@ -2,7 +2,7 @@
 
 A CRM for a small team: a REST API and a web app for clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log. The API is documented with Swagger/OpenAPI and reports every error in one format.
 
-> **Status.** The backend and the web app are complete as planned, documented and covered by tests. The whole project runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data, and GitHub Actions checks every pull request. It is **not ready for a public server yet**: security hardening is still ahead, see the [roadmap](#roadmap).
+> **Status.** The backend and the web app are complete as planned, documented and covered by tests. The whole project runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data, and GitHub Actions checks every pull request. The security work (invitations instead of open registration, limits on sign-in attempts, security headers, the refresh token in an HttpOnly cookie) is done. **Before a public launch it still needs HTTPS**, which this setup does not include.
 
 ## Tech stack
 
@@ -28,6 +28,8 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 **Authentication**
 - Login, logout and token refresh; accounts are created **by invitation only**: an admin makes a one-time link for an email, and the invited person sets the name and the password
 - Short-lived access token plus a refresh token that is **rotated on every refresh** and kept in an **HttpOnly cookie**, out of reach of scripts; only a bcrypt hash of the refresh token's signature is stored, so a database leak does not expose live tokens
+- An admin can **disable** a user, who is signed out at once; a disabled user or a changed role takes effect on the next request
+- Limits on sign-in attempts per email and per address; requests from other sites cannot use the refresh cookie
 - Roles (`ADMIN`, `MANAGER`) with a custom `@Roles()` decorator and `RolesGuard`
 
 **Clients**
@@ -70,7 +72,7 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 **Quality**
 - Environment variables validated at startup: the app refuses to boot with a missing secret or a malformed duration
 - Global `ValidationPipe` with whitelisting: unknown fields are rejected with 400
-- **More than 2300 backend tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database) and **more than 1400 frontend tests**; **end-to-end tests** run the whole API against a real PostgreSQL (simultaneous requests, access rules, archiving, sign-in); date handling is checked under several time zones
+- **More than 2700 backend tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database) and **more than 1400 frontend tests**; **end-to-end tests** run the whole API against a real PostgreSQL (simultaneous requests, access rules, archiving, sign-in, invitations, disabling users); date handling is checked under several time zones
 
 ## Error format
 
@@ -125,7 +127,7 @@ backend/src
 ├── common/      # @CurrentUser, @Roles, RolesGuard, managerScope,
 │                #   exception filter, request pipes, Swagger helpers
 ├── swagger/     # OpenAPI setup (/api/docs) and its tests
-├── config/      # environment validation
+├── config/      # environment validation, CORS, security headers
 └── prisma/      # PrismaService
 ```
 
@@ -134,6 +136,7 @@ backend/src
 ```mermaid
 erDiagram
     User ||--o{ Client : creates
+    User ||--o{ Invitation : makes
     User ||--o{ ClientManager : "works on"
     Client ||--o{ ClientManager : "is worked by"
     User ||--o{ Task : "is assigned"
@@ -405,12 +408,12 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] Limits on sign-in attempts
 - [x] HTTP security headers for the API and the web app
 - [x] Accounts by invitation only, and disabling users
+- [x] The refresh token in an HttpOnly cookie
 - [x] End-to-end tests against a real database, also in CI
-- [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
+- [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, invitations, Dashboard links and a Docker image)
 
 **Next**
-- [x] The refresh token in an HttpOnly cookie
-- [ ] Public demo deployment (after the security work)
+- [ ] Public demo deployment, with HTTPS
 
 ## Author
 
