@@ -243,7 +243,7 @@ function CreateTaskForm({
         pending={pending}
         error={
           nobody
-            ? 'This client has no managers, so nobody can take the task. Assign a manager to the client first.'
+            ? 'This client has no active managers, so nobody can take the task. Assign a manager to the client first.'
             : errors.assigneeId
         }
         hint={

@@ -38,7 +38,7 @@ const byId: NameOf = (id) => `user #${id}`;
 export interface ActivityParts {
   who: string;
   verb: string;
-  /** The record, like "client #12". */
+  /** The record, like "client #12", or the name of a person. */
   target: string;
   /** What follows the record, with its leading space, like " to Won"; often ''. */
   tail: string;
@@ -79,7 +79,10 @@ export function activityParts(activity: Activity, nameOf: NameOf = byId): Activi
   return {
     who: activity.user.name,
     verb: VERBS[action],
-    target: `${entity.toLowerCase()} #${activity.entityId}`,
+    target:
+      entity === 'User'
+        ? nameOf(activity.entityId)
+        : `${entity.toLowerCase()} #${activity.entityId}`,
     tail,
     fields,
   };

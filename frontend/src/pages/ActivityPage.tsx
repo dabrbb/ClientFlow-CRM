@@ -27,8 +27,9 @@ export function ActivityPage() {
     (signal) => activityApi.list(query, signal),
     JSON.stringify(query),
   );
-  // The log holds only ids of the people it is about. Without their names it still works.
-  const people = useApiResource((signal) => usersApi.colleagues(signal)).data;
+  // The log holds only ids of the people it is about. Without their names it still works. The full
+  // list, not the colleagues: that one leaves out disabled users.
+  const people = useApiResource((signal) => usersApi.list(signal)).data;
   const nameOf = (id: number) => people?.find((person) => person.id === id)?.name ?? `user #${id}`;
 
   // Each change is a history entry: Back undoes it. What is listed starts again from page 1.

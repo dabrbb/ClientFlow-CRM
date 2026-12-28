@@ -67,7 +67,7 @@ export function createSession({
       return pair.accessToken;
     } catch (error) {
       const kind = isApiError(error) ? error.kind : 'unknown';
-      // The refresh token is dead (expired, replaced by a newer sign-in, user removed) or the
+      // The refresh token is dead (expired, replaced by a newer sign-in, user disabled or removed) or the
       // answer was nonsense: the session is over. Anything else (network, timeout, 5xx, 429)
       // says nothing about the token, so the session stays and the caller can try again later.
       if (kind === 'unauthorized') end('expired');

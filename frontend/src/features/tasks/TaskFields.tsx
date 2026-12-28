@@ -139,7 +139,7 @@ export function AssigneeField({
             <SelectItem key={person.id} value={String(person.id)}>
               {person.name}
               {person.id === selfId && ' (You)'}
-              {person === former && ' (no longer works with this client)'}
+              {person === former && ' (can no longer take it)'}
             </SelectItem>
           ))}
         </SelectContent>

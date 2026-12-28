@@ -28,7 +28,13 @@ const users = [
     role: 'MANAGER',
     createdAt: '2026-12-03T00:00:00.000Z',
   }),
-  user({ id: 3, name: 'Carl', email: 'carl@example.com', role: 'MANAGER' }),
+  user({
+    id: 3,
+    name: 'Carl',
+    email: 'carl@example.com',
+    role: 'MANAGER',
+    disabledAt: '2026-12-20T00:00:00.000Z',
+  }),
 ];
 const params = (over = {}) => ({ ...USERS_PAGE_DEFAULTS, ...over });
 const ids = (over = {}) => buildView(users, params(over)).rows.map((u) => u.id);
@@ -71,6 +77,7 @@ it('UsersContent shows the people, marks me, and explains an empty result', () =
         resource={{ status: 'success', data: users, error: null, reload: vi.fn() }}
         params={params(over)}
         selfId={1}
+        access={{ pending: false, onChange: vi.fn() }}
         onSort={vi.fn()}
         onPage={vi.fn()}
         onClear={vi.fn()}
@@ -82,6 +89,11 @@ it('UsersContent shows the people, marks me, and explains an empty result', () =
   expect(out).toContain('Admin<');
   expect(out.match(/\(You\)/g)).toHaveLength(1);
   expect(out).toContain('/activity?user=2');
+  // Not on my own row: nobody can disable themselves.
+  expect(out).not.toContain('aria-label="Disable Ann"');
+  expect(out).toContain('aria-label="Disable boris"');
+  expect(out).toContain('aria-label="Enable Carl"');
+  expect(out.match(/>\s*Disabled\s*</g)).toHaveLength(1);
   expect(html({ search: 'zzz' })).toContain('No users match');
   expect(html({ page: 4 })).toContain('This page does not exist.');
 });

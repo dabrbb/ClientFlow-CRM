@@ -299,7 +299,7 @@ The log shows what happened, for example `Admin admin@example.com: created` or `
 **Before you run it:** the demo needs the admin (the seed creates it) and uses the **managers that already exist**. It does not create users. For the full demo, invite the managers first, then run the seed with `SEED_DEMO=true`:
 
 1. Start the stack and create the admin (the commands above).
-2. Create one to three managers: as the admin send `POST /invitations` with `{ "email": "..." }`, then `POST /auth/invitation/accept` with the `token` from the answer, a `name` and a `password`. Swagger needs `NODE_ENV=development` for the API, see the [root README](../README.md#swagger).
+2. Create one to three managers: **Users → Invite** in the web app gives a link for each, to be opened in a private window. Without the web app send `POST /invitations` with `{ "email": "..." }`, then `POST /auth/invitation/accept` with the `token` from the answer, a `name` and a `password`. Swagger needs `NODE_ENV=development` for the API, see the [root README](../README.md#swagger).
 3. Run the seed again with `-e SEED_DEMO=true`.
 
 **What is created.** 8 clients, 11 deals in every stage, tasks and notes, all created by the admin, with dates relative to the moment you run it:

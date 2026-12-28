@@ -17,7 +17,16 @@ export function createUsersApi(client: AxiosInstance) {
       return (await client.get<User[]>('/users', { signal })).data;
     },
 
-    // Every user, by name. The API has no paging or search for it.
+    // Not repeatable: a second one is a 409. The user is signed out at once.
+    async disable(id: number): Promise<User> {
+      return (await client.post<User>(`/users/${id}/disable`)).data;
+    },
+
+    async enable(id: number): Promise<User> {
+      return (await client.post<User>(`/users/${id}/enable`)).data;
+    },
+
+    // Everyone who can be given work (disabled users are left out), by name. The API has no paging or search for it.
     async colleagues(signal?: AbortSignal): Promise<Colleague[]> {
       const { data } = await client.get<Colleague[]>('/users/colleagues', { signal });
       return data;

@@ -43,6 +43,7 @@ import { PoolPage } from '@/pages/PoolPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DealDetailsPage } from '@/pages/DealDetailsPage';
 import { DealsPage } from '@/pages/DealsPage';
+import { InvitePage } from '@/pages/InvitePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { TasksPage } from '@/pages/TasksPage';
@@ -91,6 +92,15 @@ const loginRoute = createRoute({
     }
   },
   component: LoginPage,
+});
+
+// Open to everyone: the secret after the # is what lets a person in. The page itself handles the case
+// of a browser that is signed in already.
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'invite',
+  beforeLoad: () => authStore.whenReady(),
+  component: InvitePage,
 });
 
 // Pathless layout: wraps every section in the sidebar and the topbar without adding a URL segment.
@@ -219,6 +229,7 @@ const usersRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  inviteRoute,
   appRoute.addChildren([
     dashboardRoute,
     clientsRoute,

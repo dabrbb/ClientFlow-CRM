@@ -42,6 +42,11 @@ function ManagerRow({ manager, removal }: { manager: ClientManager; removal?: Ma
         <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-600 ring-1 ring-slate-500/20 ring-inset">
           {ROLE_LABELS[manager.role] ?? manager.role}
         </span>
+        {manager.disabled && (
+          <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-600/20 ring-inset">
+            Disabled
+          </span>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="text-sm text-muted-foreground">

@@ -1,5 +1,5 @@
 import { isApiError } from '@/lib/api/errors';
-import type { AuthApi, User } from '@/lib/auth/auth-api';
+import type { AcceptInvitationBody, AuthApi, User } from '@/lib/auth/auth-api';
 import type { Session, SessionEndReason } from '@/lib/auth/session';
 import type { TokenStore } from '@/lib/auth/token-store';
 
@@ -19,11 +19,12 @@ export interface AuthState {
 export const SESSION_NOTICES: Record<SessionEndReason, string> = {
   expired: 'Your session has expired. Please sign in again.',
   signed_in_elsewhere:
-    'You were signed out because this account signed in somewhere else. Please sign in again.',
+    'You were signed out: this account signed in somewhere else, or an administrator disabled it. Please sign in again.',
   removed: 'This account no longer exists.',
   invalid: 'The server sent an unexpected response. Please sign in again.',
 };
 
+export const ACCOUNT_READY_NOTICE = 'Your account is ready. Sign in with your new password.';
 export const OTHER_TAB_NOTICE = 'You were signed out in another tab.';
 
 export interface AuthStore {
@@ -33,6 +34,8 @@ export interface AuthStore {
   whenReady(): Promise<void>;
   bootstrap(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
+  /** Creates the account of an invitation and signs in. Rejects only when there is no account. */
+  acceptInvitation(body: AcceptInvitationBody): Promise<void>;
   signOut(): Promise<void>;
   handleSessionEnded(reason: SessionEndReason): void;
   /** Called when the refresh token in storage changed in another tab. */
@@ -118,6 +121,17 @@ export function createAuthStore({ tokens, api, session }: AuthStoreOptions): Aut
       } catch (error) {
         tokens.clear();
         throw error;
+      }
+    },
+
+    async acceptInvitation(body) {
+      tokens.set(await api.acceptInvitation(body));
+      try {
+        setState({ status: 'authenticated', user: await api.getMe(), notice: null });
+      } catch {
+        // The account exists and the link is used up, so this is not a failure to try again.
+        tokens.clear();
+        setState(anonymous(ACCOUNT_READY_NOTICE));
       }
     },
 
