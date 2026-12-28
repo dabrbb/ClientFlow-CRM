@@ -12,7 +12,13 @@ const people: Colleague[] = [
   { id: 3, name: 'Anna Petrova', role: 'MANAGER' },
   { id: 4, name: 'Boris Ivanov', role: 'MANAGER' },
 ];
-const link = (id: number): ClientManager => ({ id, name: 'x', role: 'MANAGER', assignedAt: '' });
+const link = (id: number): ClientManager => ({
+  id,
+  name: 'x',
+  role: 'MANAGER',
+  disabled: false,
+  assignedAt: '',
+});
 const many = (n: number): Colleague[] =>
   Array.from({ length: n }, (_, i) => ({ id: i + 10, name: `Person ${i + 10}`, role: 'MANAGER' }));
 

@@ -13,7 +13,13 @@ const people = [
   { id: 3, name: 'Anna Petrova', role: 'MANAGER' as const },
   { id: 4, name: 'Boris Ivanov', role: 'MANAGER' as const },
 ];
-const link = (id: number) => ({ id, name: 'x', role: 'MANAGER' as const, assignedAt: '' });
+const link = (id: number) => ({
+  id,
+  name: 'x',
+  role: 'MANAGER' as const,
+  disabled: false,
+  assignedAt: '',
+});
 
 describe('candidates', () => {
   it('leaves out everyone already assigned and keeps the order', () => {

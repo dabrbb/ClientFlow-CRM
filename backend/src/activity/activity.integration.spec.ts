@@ -20,6 +20,10 @@ describe('Activity log through the real AppModule', () => {
   let managerToken: string;
 
   const prisma = {
+    user: {
+      findFirst: jest.fn<Promise<unknown>, [Prisma.UserFindFirstArgs]>(),
+      findUnique: jest.fn<Promise<unknown>, [Prisma.UserFindUniqueArgs]>(),
+    },
     client: {
       create: jest.fn<Promise<Client>, [Prisma.ClientCreateArgs]>(),
       findMany: jest.fn<Promise<unknown[]>, [Prisma.ClientFindManyArgs]>(),
@@ -81,6 +85,10 @@ describe('Activity log through the real AppModule', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    // The token check: user 1 is the admin.
+    prisma.user.findFirst.mockImplementation(({ where }) =>
+      Promise.resolve({ email: 'x@example.com', role: where?.id === 1 ? 'ADMIN' : 'MANAGER' }),
+    );
     prisma.client.create.mockResolvedValue(createdClient);
     prisma.client.findMany.mockResolvedValue([]);
     prisma.client.count.mockResolvedValue(0);
@@ -153,6 +161,7 @@ describe('Activity log through the real AppModule', () => {
         client: createdClient,
       });
       prisma.clientManager.count.mockResolvedValue(0);
+      prisma.user.findUnique.mockResolvedValue({ id: 3, disabledAt: null });
     });
 
     it.each(['/tasks/9', '/tasks/9/status'])(

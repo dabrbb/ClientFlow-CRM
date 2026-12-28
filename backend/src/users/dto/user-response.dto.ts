@@ -7,6 +7,7 @@ export class UserResponseDto {
     this.name = user.name;
     this.email = user.email;
     this.role = user.role;
+    this.disabledAt = user.disabledAt;
     this.createdAt = user.createdAt;
   }
 
@@ -21,6 +22,14 @@ export class UserResponseDto {
 
   @ApiProperty({ enum: Role, enumName: 'Role' })
   readonly role: Role;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the user was disabled; null for an active one',
+  })
+  readonly disabledAt: Date | null;
 
   @ApiProperty({ format: 'date-time' })
   readonly createdAt: Date;

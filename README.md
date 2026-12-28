@@ -159,8 +159,10 @@ The full, always current description of every route (request and response schema
 | POST | `/auth/refresh` | Exchange a refresh token for a new pair |
 | POST | `/auth/logout` | End the refresh session (send the access token) |
 | GET | `/users/me` | Current user |
-| GET | `/users/colleagues` | Everyone as `id`, `name`, `role`, to pick a second manager |
+| GET | `/users/colleagues` | Everyone who is not disabled, as `id`, `name`, `role`, to pick a second manager |
 | GET | `/users` | All users with full data (**ADMIN** only) |
+| POST | `/users/:id/disable` | Disable a user (**ADMIN** only): no sign-in, and their tokens stop working at once |
+| POST | `/users/:id/enable` | Enable a disabled user again (**ADMIN** only) |
 | POST | `/clients` | Create a client (**ADMIN** only), it lands in the pool |
 | GET | `/clients` | Your clients (an admin: all): `page`, `limit`, `search`, `status`, `createdAfter`, `managerId`, `sort`, `order` |
 | GET | `/clients/pool` | Clients nobody works with yet (short card): `page`, `limit` |
@@ -395,6 +397,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] CI: GitHub Actions on every pull request
 - [x] Limits on sign-in and registration attempts
 - [x] HTTP security headers for the API and the web app
+- [x] Disabling users
 - [x] End-to-end tests against a real database, also in CI
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 

@@ -54,6 +54,16 @@ Every error, whoever raises it, leaves the API in one shape:
 - **`PATCH` bodies.** An update must contain at least one field (an empty object or an array is a 400), and `null` is rejected for required fields (for example a client `name` or `status`, a deal `title`, a task `status`). For fields that may be empty, `null` clears the value (for example a client `phone`, a task `dueDate`).
 - **Spaces around a text** (names, titles, descriptions, phones, notes) are removed before its length is checked, so a name made only of spaces is a 400. Passwords are kept as typed.
 
+## Disabling a user
+
+Users are never deleted: their clients, tasks, notes and log entries need an author. An admin disables them instead (`User.disabledAt`).
+
+- **It works at once.** Every request with an access token reads the user from the database (one lookup by primary key), so a disabled user gets a 401 with a token that has not expired yet. For the same reason a changed role works from the next request on.
+- **No way back in.** Signing in with the right password is a 403 (`This account is disabled...`), a wrong one stays a 401. The refresh token is cleared; after `/enable` the user signs in again with the old password.
+- **The work stays.** Clients and tasks keep the disabled user until an admin hands them over with the usual routes. `GET /clients/:id/managers` marks such a manager with `disabled: true`. A client whose only manager is disabled is not in the pool until that manager is removed.
+- **Nothing new.** A disabled user cannot be added to a client (409) or given a task (400), and a closed task of theirs is reopened only together with a new assignee (409).
+- **One admin always stays.** Nobody can disable themselves (409). When two admins disable each other at the same moment, one succeeds and the other gets a 401.
+
 ## Archiving clients
 
 Clients are never physically deleted. Archiving sets `Client.deletedAt`, and restoring clears it. Deals, tasks and notes have no archive flag of their own: they are hidden through their client.
@@ -78,8 +88,10 @@ Clients are never physically deleted. Archiving sets `Client.deletedAt`, and res
 | POST | `/auth/refresh` | refresh token | Exchange a refresh token for a new pair |
 | POST | `/auth/logout` | signed in | End the refresh session (send the access token) |
 | GET | `/users/me` | signed in | Current user |
-| GET | `/users/colleagues` | signed in | Everyone as `id`, `name`, `role` |
+| GET | `/users/colleagues` | signed in | Everyone who is not disabled, as `id`, `name`, `role` |
 | GET | `/users` | **ADMIN** | All users |
+| POST | `/users/:id/disable` | **ADMIN** | Disable a user (see [Disabling a user](#disabling-a-user)) |
+| POST | `/users/:id/enable` | **ADMIN** | Enable a disabled user again |
 | POST | `/clients` | **ADMIN** | Create a client; it lands in the pool |
 | GET | `/clients` | signed in | Your clients (an admin: all): `page`, `limit`, `search`, `status`, `createdAfter`, `managerId`, `sort`, `order` |
 | GET | `/clients/pool` | signed in | Unassigned clients, short card: `page`, `limit` |

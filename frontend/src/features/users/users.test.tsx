@@ -15,6 +15,7 @@ const user = (over: Partial<User> = {}): User => ({
   name: 'Ann',
   email: 'ann@example.com',
   role: 'ADMIN',
+  disabledAt: null,
   createdAt: '2026-12-01T00:00:00.000Z',
   ...over,
 });

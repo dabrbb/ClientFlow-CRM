@@ -44,7 +44,7 @@ interface Schema {
 // change here is a deliberate change of the API contract: update it together with the route.
 const STATUS_TABLE: Record<string, [success: number, errors: number[]]> = {
   'GET /': [200, []],
-  'POST /auth/login': [200, [400, 401, 429]],
+  'POST /auth/login': [200, [400, 401, 403, 429]],
   'POST /auth/register': [201, [400, 409, 429]],
   'POST /auth/logout': [200, [401]],
   'POST /auth/refresh': [200, [401, 403, 404]],
@@ -78,6 +78,8 @@ const STATUS_TABLE: Record<string, [success: number, errors: number[]]> = {
   'DELETE /notes/{id}': [204, [400, 401, 403, 404]],
   'GET /dashboard': [200, [401]],
   'GET /activity': [200, [400, 401, 403]],
+  'POST /users/{id}/disable': [200, [400, 401, 403, 404, 409]],
+  'POST /users/{id}/enable': [200, [400, 401, 403, 404, 409]],
 };
 
 const aDate = new Date('2026-01-02T03:04:05.000Z');
@@ -88,6 +90,7 @@ const aUser: User = {
   name: 'Anna',
   passwordHash: 'x',
   hashedRefreshToken: null,
+  disabledAt: null,
   role: Role.MANAGER,
   createdAt: aDate,
   updatedAt: aDate,
@@ -128,6 +131,8 @@ describe('The documented contract against the real code', () => {
   const prisma = {
     user: {
       findUnique: jest.fn<Promise<User | null>, [Prisma.UserFindUniqueArgs]>(),
+      // Only the token check reads this way.
+      findFirst: jest.fn<Promise<unknown>, [Prisma.UserFindFirstArgs]>(),
       create: jest.fn<Promise<User>, [Prisma.UserCreateArgs]>(),
       update: jest.fn<Promise<User>, [Prisma.UserUpdateArgs]>(),
     },
@@ -153,6 +158,7 @@ describe('The documented contract against the real code', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    prisma.user.findFirst.mockResolvedValue({ email: 'admin@example.com', role: Role.ADMIN });
   });
 
   const schema = (name: string): Schema => {
@@ -236,7 +242,10 @@ describe('The documented contract against the real code', () => {
       ['TaskCreatedResponseDto', new TaskCreatedResponseDto(aTask)],
       [
         'ClientManagerResponseDto',
-        new ClientManagerResponseDto({ assignedAt: aDate, user: colleague } as never),
+        new ClientManagerResponseDto({
+          assignedAt: aDate,
+          user: { ...colleague, disabledAt: null },
+        } as never),
       ],
       [
         'DealResponseDto',

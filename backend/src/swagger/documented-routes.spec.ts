@@ -163,9 +163,9 @@ describe('documented routes', () => {
   });
 
   it('finds the routes it is supposed to check', () => {
-    expect(ALL_ROUTES).toHaveLength(35);
+    expect(ALL_ROUTES).toHaveLength(37);
     // Without this the ParseIdPipe rule below could pass by finding nothing to check.
-    expect(ALL_ROUTES.filter((r) => hasParsedPathId(r.controller, r.name))).toHaveLength(17);
+    expect(ALL_ROUTES.filter((r) => hasParsedPathId(r.controller, r.name))).toHaveLength(19);
   });
 
   it('never uses the plain ParseIntPipe, which lets an id through that the database rejects', () => {

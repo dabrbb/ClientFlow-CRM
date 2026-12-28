@@ -28,7 +28,7 @@ describe('validateActivitySearch', () => {
         limit: 10,
         user: 2_147_483_648,
         action: 'LOGIN',
-        entity: 'User',
+        entity: 'Invoice',
         from: '2026-02-30',
         to: 'yesterday',
       }),

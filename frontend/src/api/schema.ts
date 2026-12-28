@@ -130,7 +130,7 @@ export interface paths {
         };
         /**
          * List coworkers
-         * @description Open to any signed-in user. Only id, name and role: use it to pick a user for POST /clients/{id}/managers or as a task assignee.
+         * @description Open to any signed-in user. Disabled users are left out. Only id, name and role: use it to pick a user for POST /clients/{id}/managers or as a task assignee.
          */
         get: operations["UsersController_getColleagues"];
         put?: never;
@@ -155,6 +155,46 @@ export interface paths {
         get: operations["UsersController_getAllUsers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a user (admin only)
+         * @description The user can no longer sign in, and the tokens they hold stop working at once. Their clients, tasks and history stay; new clients and tasks cannot be given to them.
+         */
+        post: operations["UsersController_disableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable a disabled user again (admin only)
+         * @description The user signs in with the same password; earlier sessions do not come back.
+         */
+        post: operations["UsersController_enableUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -632,6 +672,11 @@ export interface components {
              */
             email: string;
             role: components["schemas"]["Role"];
+            /**
+             * Format: date-time
+             * @description When the user was disabled; null for an active one
+             */
+            disabledAt: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -741,6 +786,8 @@ export interface components {
             /** @example Anna Petrova */
             name: string;
             role: components["schemas"]["Role"];
+            /** @description Cannot sign in or be given tasks; replace this manager */
+            disabled: boolean;
             /** Format: date-time */
             assignedAt: string;
         };
@@ -989,12 +1036,12 @@ export interface components {
              * @example CHANGE_STAGE
              * @enum {string}
              */
-            action: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER";
+            action: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER" | "DISABLE" | "ENABLE";
             /**
              * @example Deal
              * @enum {string}
              */
-            entity: "Client" | "Deal" | "Task" | "Note";
+            entity: "Client" | "Deal" | "Task" | "Note" | "User";
             /** @example 8 */
             entityId: number;
             /**
@@ -1115,6 +1162,15 @@ export interface operations {
             };
             /** @description Wrong email or password */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The password is right, but the account is disabled */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1351,6 +1407,138 @@ export interface operations {
             };
             /** @description The signed-in user does not have the required role */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_disableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Invalid request: a body, query or path value failed validation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The signed-in user does not have the required role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The record does not exist, or the caller is not allowed to see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The user is already disabled, or it is you */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UsersController_enableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+            /** @description Invalid request: a body, query or path value failed validation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Missing, invalid or expired access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The signed-in user does not have the required role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The record does not exist, or the caller is not allowed to see it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The user is not disabled */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1925,7 +2113,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The user is already assigned to the client */
+            /** @description The user is already assigned to the client, or is disabled */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2386,7 +2574,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Reopening a task whose assignee no longer works with the client */
+            /** @description Reopening a task whose assignee no longer works with the client or is disabled */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2447,7 +2635,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description Reopening a task whose assignee no longer works with the client */
+            /** @description Reopening a task whose assignee no longer works with the client or is disabled */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2708,10 +2896,10 @@ export interface operations {
             query?: {
                 page?: number;
                 limit?: number;
-                entity?: "Client" | "Deal" | "Task" | "Note";
+                entity?: "Client" | "Deal" | "Task" | "Note" | "User";
                 /** @description Id of the changed record */
                 entityId?: number;
-                action?: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER";
+                action?: "CREATE" | "UPDATE" | "DELETE" | "CHANGE_STAGE" | "CHANGE_STATUS" | "ASSIGN" | "CLAIM" | "ARCHIVE" | "RESTORE" | "ADD_MANAGER" | "REMOVE_MANAGER" | "DISABLE" | "ENABLE";
                 /** @description Id of the user who made the change */
                 userId?: number;
                 /** @description Inclusive (createdAt >= value). YYYY-MM-DD (UTC midnight) or an ISO 8601 date-time ending with Z or an offset such as +03:00 (encode the plus sign as %2B in a URL). */
@@ -2773,11 +2961,11 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const pathsClientsGetParametersQuerySortValues: ReadonlyArray<FlattenedDeepRequired<paths>["/clients"]["get"]["parameters"]["query"]["sort"]> = ["name", "createdAt"];
 export const pathsClientsGetParametersQueryOrderValues: ReadonlyArray<FlattenedDeepRequired<paths>["/clients"]["get"]["parameters"]["query"]["order"]> = ["asc", "desc"];
-export const pathsActivityGetParametersQueryEntityValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["entity"]> = ["Client", "Deal", "Task", "Note"];
-export const pathsActivityGetParametersQueryActionValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER"];
+export const pathsActivityGetParametersQueryEntityValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["entity"]> = ["Client", "Deal", "Task", "Note", "User"];
+export const pathsActivityGetParametersQueryActionValues: ReadonlyArray<FlattenedDeepRequired<paths>["/activity"]["get"]["parameters"]["query"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER", "DISABLE", "ENABLE"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["ADMIN", "MANAGER"];
 export const clientStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ClientStatus"]> = ["LEAD", "ACTIVE", "INACTIVE", "LOST"];
 export const dealStageValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DealStage"]> = ["NEW", "QUALIFICATION", "NEGOTIATION", "WON", "LOST"];
 export const taskStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TaskStatus"]> = ["TODO", "IN_PROGRESS", "DONE", "CANCELLED"];
-export const activityResponseDtoActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER"];
-export const activityResponseDtoEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["entity"]> = ["Client", "Deal", "Task", "Note"];
+export const activityResponseDtoActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["action"]> = ["CREATE", "UPDATE", "DELETE", "CHANGE_STAGE", "CHANGE_STATUS", "ASSIGN", "CLAIM", "ARCHIVE", "RESTORE", "ADD_MANAGER", "REMOVE_MANAGER", "DISABLE", "ENABLE"];
+export const activityResponseDtoEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActivityResponseDto"]["entity"]> = ["Client", "Deal", "Task", "Note", "User"];

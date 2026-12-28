@@ -33,6 +33,8 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
   RESTORE: 'Restored',
   ADD_MANAGER: 'Manager added',
   REMOVE_MANAGER: 'Manager removed',
+  DISABLE: 'User disabled',
+  ENABLE: 'User enabled',
 };
 
 const ENTITY_LABELS: Record<ActivityEntity, string> = {
@@ -40,6 +42,7 @@ const ENTITY_LABELS: Record<ActivityEntity, string> = {
   Deal: 'Deals',
   Task: 'Tasks',
   Note: 'Notes',
+  User: 'Users',
 };
 
 // A year being typed passes through valid dates such as 0002-01-01. They stay in the box and are

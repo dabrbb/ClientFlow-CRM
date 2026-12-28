@@ -114,7 +114,7 @@ export class AuthService {
 
   async refreshTokens(userId: number, refreshToken: string): Promise<Tokens> {
     const user = await this.usersService.getUserById(userId);
-    if (!user.hashedRefreshToken) {
+    if (user.disabledAt || !user.hashedRefreshToken) {
       throw new ForbiddenException('Access denied');
     }
 
@@ -145,6 +145,11 @@ export class AuthService {
       throw new UnauthorizedException({
         message: 'Your email or password is incorrect',
       });
+    }
+
+    // Only after the password was right, so a stranger cannot learn that the account exists.
+    if (user.disabledAt) {
+      throw new ForbiddenException('This account is disabled. Ask an administrator to enable it');
     }
 
     return user;

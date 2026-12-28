@@ -283,14 +283,14 @@ describe('ClientsRepository', () => {
   });
 
   describe('managers of a client', () => {
-    it('lists them with only id, name and role of each user, in the order they were added', async () => {
+    it('lists them without any secret of a user, in the order they were added', async () => {
       prisma.clientManager.findMany.mockResolvedValue([]);
 
       await repository.findManagers(5);
 
       expect(prisma.clientManager.findMany).toHaveBeenCalledWith({
         where: { clientId: 5 },
-        include: { user: { select: { id: true, name: true, role: true } } },
+        include: { user: { select: { id: true, name: true, role: true, disabledAt: true } } },
         orderBy: { assignedAt: 'asc' },
       });
     });
@@ -306,7 +306,7 @@ describe('ClientsRepository', () => {
       });
       expect(prisma.clientManager.findUniqueOrThrow).toHaveBeenCalledWith({
         where: { clientId_userId: { clientId: 5, userId: 9 } },
-        include: { user: { select: { id: true, name: true, role: true } } },
+        include: { user: { select: { id: true, name: true, role: true, disabledAt: true } } },
       });
     });
 

@@ -12,9 +12,11 @@ export const ACTIVITY_ACTIONS = [
   'RESTORE',
   'ADD_MANAGER',
   'REMOVE_MANAGER',
+  'DISABLE',
+  'ENABLE',
 ] as const;
 
-export const ACTIVITY_ENTITIES = ['Client', 'Deal', 'Task', 'Note'] as const;
+export const ACTIVITY_ENTITIES = ['Client', 'Deal', 'Task', 'Note', 'User'] as const;
 
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
