@@ -25,9 +25,13 @@ describe('Authentication (e2e)', () => {
   const login = (email = ANNA.email, password = ANNA.password) =>
     http().post('/auth/login').send({ email, password });
   const refresh = (token: string) =>
-    http().post('/auth/refresh').set('Authorization', `Bearer ${token}`);
+    http().post('/auth/refresh').set('Cookie', `cf_refresh=${token}`);
   const me = (token: string) => http().get('/users/me').set('Authorization', `Bearer ${token}`);
-  const tokensOf = (response: { body: unknown }) => response.body as Tokens;
+  const cookieOf = (response: Response) => response.get('Set-Cookie')?.[0] ?? '';
+  const tokensOf = (response: Response): Tokens => ({
+    accessToken: (response.body as Tokens).accessToken,
+    refreshToken: /^cf_refresh=([^;]*)/.exec(cookieOf(response))?.[1] ?? '',
+  });
 
   it('GET / answers without a token', async () => {
     await http()
@@ -108,7 +112,6 @@ describe('Authentication (e2e)', () => {
     });
 
     describe('as a cookie', () => {
-      const cookieOf = (response: Response) => response.get('Set-Cookie')?.[0] ?? '';
       const send = (route: 'refresh' | 'logout', setCookie: string) =>
         http().post(`/auth/${route}`).set('Cookie', setCookie.split(';')[0]);
       let cookie: string;
@@ -129,6 +132,19 @@ describe('Authentication (e2e)', () => {
         const expires = Date.parse(/Expires=([^;]+)/.exec(cookie)![1]);
         const week = 7 * 24 * 60 * 60 * 1000;
         expect(Math.abs(expires - Date.now() - week)).toBeLessThan(60_000);
+      });
+
+      it('is the only place of the refresh token: not in a body, not taken from a header', async () => {
+        const signedIn = await login().expect(200);
+        expect(Object.keys(signedIn.body as object)).toEqual(['accessToken']);
+
+        const { refreshToken } = tokensOf(signedIn);
+        await http()
+          .post('/auth/refresh')
+          .set('Authorization', `Bearer ${refreshToken}`)
+          .expect(401);
+        const refreshed = await refresh(refreshToken).expect(200);
+        expect(Object.keys(refreshed.body as object)).toEqual(['accessToken']);
       });
 
       it('is enough to refresh, and is replaced each time', async () => {

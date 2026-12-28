@@ -28,7 +28,7 @@ function describeError(error: unknown): string {
 export function LoginPage() {
   const router = useRouter();
   const { redirect } = useSearch({ from: '/login' });
-  const { notice } = useAuth();
+  const { status, notice } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +38,14 @@ export function LoginPage() {
     document.title = 'Sign in · ClientFlow CRM';
   }, []);
 
+  // After the form, and also when another tab signs in. The target is checked again here: this is the
+  // line that navigates, so it must not trust its input.
+  useEffect(() => {
+    if (status === 'authenticated') {
+      router.history.replace(sanitizeRedirect(redirect) ?? '/dashboard');
+    }
+  }, [status, redirect, router]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
@@ -45,8 +53,6 @@ export function LoginPage() {
     setError(null);
     try {
       await authStore.signIn(email.trim(), password);
-      // Checked again here: this is the line that navigates, so it must not trust its input.
-      router.history.replace(sanitizeRedirect(redirect) ?? '/dashboard');
     } catch (caught) {
       setError(describeError(caught));
       setSubmitting(false);

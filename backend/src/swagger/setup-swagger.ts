@@ -4,8 +4,6 @@ import { REFRESH_COOKIE } from 'src/auth/refresh-cookie';
 
 export const SWAGGER_PATH = 'api/docs';
 export const BEARER_AUTH = 'bearer';
-// POST /auth/refresh takes the refresh token, not the access token, in the Authorization header.
-export const REFRESH_BEARER_AUTH = 'refresh-bearer';
 export const REFRESH_COOKIE_AUTH = 'refresh-cookie';
 
 // Kept apart from main.ts so tests can build the same document from the real AppModule.
@@ -25,21 +23,13 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       },
       BEARER_AUTH,
     )
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        description: 'Refresh token, used only by POST /auth/refresh',
-      },
-      REFRESH_BEARER_AUTH,
-    )
     .addCookieAuth(
       REFRESH_COOKIE,
       {
         type: 'apiKey',
         in: 'cookie',
-        description: 'The refresh token as an HttpOnly cookie; the browser stores and sends it',
+        description:
+          'The refresh token. The browser stores and sends it, so nothing to fill in here',
       },
       REFRESH_COOKIE_AUTH,
     )

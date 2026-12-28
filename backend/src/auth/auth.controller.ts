@@ -27,7 +27,7 @@ import { ACCEPT_PER_IP } from './rate-limits';
 import { CurrentRefreshUser, CurrentUser } from 'src/common/decorators/current-user.decorator';
 import type { JwtPayload, JwtRefreshPayload } from './interfaces/jwt-payload.interface';
 import { ApiError, ApiErrors } from 'src/common/swagger/api-errors.decorator';
-import { BEARER_AUTH, REFRESH_BEARER_AUTH, REFRESH_COOKIE_AUTH } from 'src/swagger/setup-swagger';
+import { BEARER_AUTH, REFRESH_COOKIE_AUTH } from 'src/swagger/setup-swagger';
 
 // Every route that sets or reads the refresh cookie carries SameOriginGuard.
 @ApiTags('Auth')
@@ -45,15 +45,17 @@ export class AuthController {
   @ApiOperation({
     summary: 'Sign in',
     description:
-      'Returns an access token and a refresh token, and sets the refresh token as an HttpOnly ' +
-      'cookie. Signing in replaces the previous refresh session of this user. The error text is the same for an unknown email and a wrong password.',
+      'Returns an access token and sets the refresh token as an HttpOnly cookie. Signing in replaces the previous refresh session of this user. The error text is the same for an unknown email and a wrong password.',
   })
   @ApiOkResponse({ type: AuthTokensResponseDto })
   @ApiError(400)
   @ApiError(401, 'Wrong email or password')
   @ApiError(403, 'The password is right, but the account is disabled; or a foreign Origin')
   @ApiError(429, 'More than 10 attempts in 5 minutes for one email, or 100 from one address')
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<Tokens> {
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthTokensResponseDto> {
     return this.withCookie(res, await this.authService.login(dto));
   }
 
@@ -93,7 +95,7 @@ export class AuthController {
   async acceptInvitation(
     @Body() dto: AcceptInvitationDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<Tokens> {
+  ): Promise<AuthTokensResponseDto> {
     return this.withCookie(res, await this.authService.acceptInvitation(dto));
   }
 
@@ -133,14 +135,12 @@ export class AuthController {
   @UseGuards(SameOriginGuard, RefreshTokenGuard)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @ApiBearerAuth(REFRESH_BEARER_AUTH)
   @ApiCookieAuth(REFRESH_COOKIE_AUTH)
   @ApiOperation({
-    summary: 'Get a new pair of tokens',
+    summary: 'Get a new access token',
     description:
-      'Takes the REFRESH token (not the access token) from the cookie or from the Authorization ' +
-      'header, which wins. Both tokens and the cookie are replaced, and the old refresh token ' +
-      'stops working.',
+      'Takes the refresh token from its cookie, not from a header or the body. The cookie is ' +
+      'replaced too, and the old refresh token stops working.',
   })
   @ApiOkResponse({ type: AuthTokensResponseDto })
   @ApiError(401, 'Missing, invalid or expired refresh token')
@@ -149,13 +149,14 @@ export class AuthController {
   async refreshTokens(
     @CurrentRefreshUser() user: JwtRefreshPayload,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<Tokens> {
+  ): Promise<AuthTokensResponseDto> {
     // A refusal leaves the cookie alone: another tab may have just replaced it with a new one.
     return this.withCookie(res, await this.authService.refreshTokens(user.sub, user.refreshToken));
   }
 
-  private withCookie(res: Response, tokens: Tokens): Tokens {
-    this.refreshCookie.set(res, tokens.refreshToken);
-    return tokens;
+  // The refresh token leaves only as the cookie, never in the body, where scripts could read it.
+  private withCookie<T extends Tokens>(res: Response, { refreshToken, ...body }: T) {
+    this.refreshCookie.set(res, refreshToken);
+    return body;
   }
 }

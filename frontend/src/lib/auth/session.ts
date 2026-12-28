@@ -26,10 +26,10 @@ export const browserLock: LockRunner = (task) =>
     : task();
 
 export interface Session {
-  /** Gets a new token pair; many callers at once share one request. Resolves to the access token. */
+  /** Gets a new access token; many callers at once share one request. Resolves to it. */
   refresh(): Promise<string>;
   isRefreshing(): boolean;
-  /** Ends the session: forgets both tokens and tells the app. */
+  /** Ends the session: forgets it and tells the app. */
   end(reason: SessionEndReason): void;
 }
 
@@ -54,17 +54,16 @@ export function createSession({
   }
 
   async function run(): Promise<string> {
-    // Read inside the lock: another tab may have rotated the token while this one waited.
-    const refreshToken = tokens.getRefresh();
-    if (!refreshToken) {
+    // Read inside the lock: another tab may have signed out while this one waited.
+    if (!tokens.hasSession()) {
       end('expired');
-      throw new Error('There is no refresh token');
+      throw new Error('There is no session');
     }
 
     try {
-      const pair = await api.refresh(refreshToken);
-      tokens.set(pair);
-      return pair.accessToken;
+      const accessToken = await api.refresh();
+      tokens.set(accessToken);
+      return accessToken;
     } catch (error) {
       const kind = isApiError(error) ? error.kind : 'unknown';
       // The refresh token is dead (expired, replaced by a newer sign-in, user disabled or removed) or the
@@ -129,7 +128,7 @@ export function attachAuth(client: AxiosInstance, session: Session, tokens: Toke
     if (!isApiError(error) || error.kind !== 'unauthorized') throw error;
 
     const config = error.cause instanceof AxiosError ? error.cause.config : undefined;
-    if (!config || config._authRetried || isAuthCall(config.url) || !tokens.getRefresh()) {
+    if (!config || config._authRetried || isAuthCall(config.url) || !tokens.hasSession()) {
       throw error;
     }
 
@@ -145,7 +144,7 @@ export function attachAuth(client: AxiosInstance, session: Session, tokens: Toke
       } catch (refreshError) {
         // Session over: the caller sees the original 401. Refresh merely failed (network, 5xx):
         // the caller sees why, and the session survives.
-        throw tokens.getRefresh() === null ? error : refreshError;
+        throw tokens.hasSession() ? refreshError : error;
       }
     }
 

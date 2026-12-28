@@ -45,7 +45,7 @@ describe('AuthController', () => {
     const dto = { email: 'user@example.com', password: 'secret' };
     authService.login.mockResolvedValue(tokens);
 
-    await expect(controller.login(dto, res)).resolves.toBe(tokens);
+    await expect(controller.login(dto, res)).resolves.toEqual({ accessToken: 'access' });
 
     expect(authService.login).toHaveBeenCalledWith(dto);
     expect(cookie.set).toHaveBeenCalledWith(res, 'refresh');
@@ -70,7 +70,7 @@ describe('AuthController', () => {
     };
     authService.refreshTokens.mockResolvedValue(tokens);
 
-    await expect(controller.refreshTokens(user, res)).resolves.toBe(tokens);
+    await expect(controller.refreshTokens(user, res)).resolves.toEqual({ accessToken: 'access' });
 
     expect(authService.refreshTokens).toHaveBeenCalledWith(7, 'raw-refresh-token');
     expect(cookie.set).toHaveBeenCalledWith(res, 'refresh');

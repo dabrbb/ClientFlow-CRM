@@ -27,7 +27,7 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 
 **Authentication**
 - Login, logout and token refresh; accounts are created **by invitation only**: an admin makes a one-time link for an email, and the invited person sets the name and the password
-- Short-lived access token plus a refresh token that is **rotated on every refresh**; only a bcrypt hash of the refresh token's signature is stored, so a database leak does not expose live tokens
+- Short-lived access token plus a refresh token that is **rotated on every refresh** and kept in an **HttpOnly cookie**, out of reach of scripts; only a bcrypt hash of the refresh token's signature is stored, so a database leak does not expose live tokens
 - Roles (`ADMIN`, `MANAGER`) with a custom `@Roles()` decorator and `RolesGuard`
 
 **Clients**
@@ -59,7 +59,7 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 
 **API documentation**
 - Swagger UI at `/api/docs` and the raw OpenAPI JSON at `/api/docs-json`, available when the app is not started with `NODE_ENV=production`
-- Every route has a summary, the schemas of its request and response, its possible error statuses and the access rules; the **Authorize** button takes the access token (all protected routes) or, separately, the refresh token (`POST /auth/refresh`)
+- Every route has a summary, the schemas of its request and response, its possible error statuses and the access rules; the **Authorize** button takes the access token; the browser handles the refresh cookie by itself
 - Tests keep the documentation in step with the code: a new route, a changed guard or a DTO field without matching annotations fails the suite
 
 **Errors**
@@ -150,15 +150,15 @@ erDiagram
 
 The full, always current description of every route (request and response schemas, error statuses) is in Swagger UI at `/api/docs`. The table below is a summary.
 
-`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token, from its HttpOnly cookie or from `Authorization: Bearer <token>`; every other route takes the **access** token in that header.
+`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token from its HttpOnly cookie; every other route takes the **access** token in `Authorization: Bearer <token>`.
 
 | Method | Route | Description |
 |---|---|---|
 | GET | `/` | Health check: name, status and version |
 | POST | `/auth/invitation/check` | Whom an invitation is for (the secret goes in the body) |
-| POST | `/auth/invitation/accept` | Create the account of an invitation, returns tokens and the user |
-| POST | `/auth/login` | Log in, returns tokens |
-| POST | `/auth/refresh` | Exchange a refresh token for a new pair |
+| POST | `/auth/invitation/accept` | Create the account of an invitation, returns the access token and the user, sets the refresh cookie |
+| POST | `/auth/login` | Log in, returns the access token, sets the refresh cookie |
+| POST | `/auth/refresh` | Exchange the refresh cookie for a new access token and a new cookie |
 | POST | `/auth/logout` | End the refresh session (the access token or the refresh cookie) |
 | GET | `/users/me` | Current user |
 | GET | `/users/colleagues` | Everyone who is not disabled, as `id`, `name`, `role`, to pick a second manager |
@@ -409,8 +409,7 @@ The project is built in 15 stages, each finished stage landing as its own commit
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 
 **Next**
-- [x] The refresh token as an HttpOnly cookie (API)
-- [ ] The web app uses that cookie instead of `localStorage`
+- [x] The refresh token in an HttpOnly cookie
 - [ ] Public demo deployment (after the security work)
 
 ## Author

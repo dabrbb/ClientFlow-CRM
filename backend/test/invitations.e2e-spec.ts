@@ -55,6 +55,7 @@ describe('Invitations (e2e)', () => {
 
     const accepted = await accept(token).expect(201);
     expect(accepted.body).toMatchObject({ user: { name: 'Anna', email: EMAIL, role: 'MANAGER' } });
+    expect(Object.keys(accepted.body as object).sort()).toEqual(['accessToken', 'user']);
     expect(accepted.get('Set-Cookie')?.[0]).toMatch(/^cf_refresh=.+HttpOnly/);
     const { accessToken } = accepted.body as { accessToken: string };
     await http().get('/users/me').set('Authorization', `Bearer ${accessToken}`).expect(200);

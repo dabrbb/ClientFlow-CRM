@@ -19,17 +19,16 @@ describe('Disabling users (e2e)', () => {
   const http = () => request(e2e.app.getHttpServer());
   const login = (password = ZOE.password) =>
     http().post('/auth/login').send({ email: ZOE.email, password });
-  const withToken = (method: 'get' | 'post', path: string, token: string) =>
+  const withToken = (method: 'get', path: string, token: string) =>
     http()[method](path).set('Authorization', `Bearer ${token}`);
 
   it('ends every way in at once, and enabling asks for a new sign-in', async () => {
     const admin = await createActor(e2e, 'Admin', Role.ADMIN);
     const id = await createAccount(e2e, ZOE);
     const signedIn = await login().expect(200);
-    const { accessToken, refreshToken } = signedIn.body as {
-      accessToken: string;
-      refreshToken: string;
-    };
+    const { accessToken } = signedIn.body as { accessToken: string };
+    const cookie = signedIn.get('Set-Cookie')![0].split(';')[0];
+    const refresh = () => http().post('/auth/refresh').set('Cookie', cookie);
     await withToken('get', '/users/me', accessToken).expect(200);
 
     await admin.post(`/users/${id}/disable`).expect(200);
@@ -38,13 +37,13 @@ describe('Disabling users (e2e)', () => {
     expect(stored.hashedRefreshToken).toBeNull();
 
     await withToken('get', '/users/me', accessToken).expect(401);
-    await withToken('post', '/auth/refresh', refreshToken).expect(403);
+    await refresh().expect(403);
     await login().expect(403);
     await login('wrong').expect(401);
 
     await admin.post(`/users/${id}/enable`).expect(200);
 
-    await withToken('post', '/auth/refresh', refreshToken).expect(403);
+    await refresh().expect(403);
     await login().expect(200);
   });
 

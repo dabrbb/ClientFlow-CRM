@@ -30,7 +30,7 @@ import { NotesController } from 'src/notes/notes.controller';
 import { TasksController } from 'src/tasks/tasks.controller';
 import { InvitationsController } from 'src/invitations/invitations.controller';
 import { UsersController } from 'src/users/users.controller';
-import { BEARER_AUTH, REFRESH_BEARER_AUTH, REFRESH_COOKIE_AUTH } from './setup-swagger';
+import { BEARER_AUTH, REFRESH_COOKIE_AUTH } from './setup-swagger';
 
 // A guard against forgetting the documentation, like logged-routes.spec.ts is for the audit log:
 // a new route, or a change of the guards or DTOs of an old one, that the Swagger annotations do
@@ -210,7 +210,7 @@ describe('documented routes', () => {
       const statuses = Object.keys(responsesOf(controller, handler));
 
       if (guards.includes(RefreshTokenGuard)) {
-        expect(security.sort()).toEqual([REFRESH_BEARER_AUTH, REFRESH_COOKIE_AUTH]);
+        expect(security).toEqual([REFRESH_COOKIE_AUTH]);
         expect(statuses).toContain('401');
       } else if (guards.includes(LogoutGuard)) {
         expect(security.sort()).toEqual([BEARER_AUTH, REFRESH_COOKIE_AUTH]);

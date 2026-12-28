@@ -27,7 +27,7 @@ With the server running (and not started with `NODE_ENV=production`):
 
 In production mode neither URL is served (both answer 404). Routes are grouped by tag (Auth, Users, Clients, Deals, Tasks, Notes, Dashboard, Activity log, Health). Each route lists its summary, the access rules, the request and response schemas and the error statuses it can return.
 
-To try protected routes, log in (`POST /auth/login`), copy the `accessToken` and press **Authorize**. The `bearer` scheme takes the access token and is used by every protected route; `refresh-bearer` takes the refresh token and is used only by `POST /auth/refresh`. The browser handles `refresh-cookie` by itself: after a sign-in in Swagger, refresh and logout work without a token.
+To try protected routes, log in (`POST /auth/login`), copy the `accessToken` and press **Authorize**. The browser handles the `refresh-cookie` scheme by itself: after a sign-in in Swagger, refresh and logout work without a token.
 
 The documentation is checked by tests: a route, guard or DTO field that is added or changed without matching annotations fails the suite.
 
@@ -87,7 +87,7 @@ Clients are never physically deleted. Archiving sets `Client.deletedAt`, and res
 
 ## The refresh cookie
 
-Signing in, accepting an invitation and refreshing set the refresh token as the cookie `cf_refresh`: `HttpOnly` (scripts cannot read it), `SameSite=Strict`, `Path=/auth`, and it expires with the token. The token is still in the response body too, until the web app stops using it.
+Signing in, accepting an invitation and refreshing set the refresh token as the cookie `cf_refresh`: `HttpOnly` (scripts cannot read it), `SameSite=Strict`, `Path=/auth`, and it expires with the token. It is never in a response body and is not accepted from a header, so a client that is not a browser has to keep the cookie (`curl -c jar -b jar`, for example).
 
 - **Other sites are refused.** A browser sends a cookie by itself, so the four routes that set or read it check the `Origin` header: only the address the request came to and the origins of `CORS_ORIGIN` pass, anything else is a **403**. A request without `Origin` is not from a browser and passes.
 - **Sign-out** works with the cookie alone, so an expired access token does not get in the way. A cookie that is no longer the current one is removed without ending the newer session.
@@ -95,15 +95,15 @@ Signing in, accepting an invitation and refreshing set the refresh token as the 
 
 ## API
 
-`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token, from its cookie or from `Authorization: Bearer <token>` (the header wins); every other route takes the **access** token in that header. Request and response schemas are in Swagger UI.
+`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token from its cookie; every other route takes the **access** token in `Authorization: Bearer <token>`. Request and response schemas are in Swagger UI.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
 | GET | `/` | public | Health check: `name`, `status`, `version` |
 | POST | `/auth/invitation/check` | public | Whom an invitation is for: `email`, `role`, `expiresAt` |
-| POST | `/auth/invitation/accept` | public | Create the account of an invitation, returns tokens and the user |
-| POST | `/auth/login` | public | Log in, returns tokens |
-| POST | `/auth/refresh` | refresh token | Exchange a refresh token for a new pair |
+| POST | `/auth/invitation/accept` | public | Create the account of an invitation, returns the access token and the user, sets the refresh cookie |
+| POST | `/auth/login` | public | Log in, returns the access token, sets the refresh cookie |
+| POST | `/auth/refresh` | refresh cookie | Exchange the refresh cookie for a new access token and a new cookie |
 | POST | `/auth/logout` | signed in | End the refresh session (the access token or the refresh cookie) |
 | GET | `/users/me` | signed in | Current user |
 | GET | `/users/colleagues` | signed in | Everyone who is not disabled, as `id`, `name`, `role` |

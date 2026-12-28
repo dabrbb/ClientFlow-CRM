@@ -109,9 +109,9 @@ describe('OpenAPI document of the real controllers', () => {
     });
 
     // Each entry is one way in; any of them is enough.
-    it('refresh and logout also take the refresh cookie', () => {
+    it('refresh takes the cookie, logout the access token or the cookie', () => {
       const cookie = { 'refresh-cookie': [] };
-      expect(op('POST /auth/refresh').security).toEqual([cookie, { 'refresh-bearer': [] }]);
+      expect(op('POST /auth/refresh').security).toEqual([cookie]);
       expect(op('POST /auth/logout').security).toEqual([cookie, { bearer: [] }]);
     });
 
@@ -130,7 +130,6 @@ describe('OpenAPI document of the real controllers', () => {
     it('declares the schemes', () => {
       expect(Object.keys(document.components?.securitySchemes ?? {})).toEqual([
         'bearer',
-        'refresh-bearer',
         'refresh-cookie',
       ]);
     });

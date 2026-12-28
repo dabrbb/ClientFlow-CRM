@@ -2,7 +2,7 @@ import { apiClient, createApiClient } from '@/lib/api/client';
 import { createAuthApi } from '@/lib/auth/auth-api';
 import { createAuthStore } from '@/lib/auth/auth-store';
 import { attachAuth, browserLock, createSession } from '@/lib/auth/session';
-import { REFRESH_KEY, createTokenStore, getBrowserStorage } from '@/lib/auth/token-store';
+import { SESSION_KEY, createTokenStore, getBrowserStorage } from '@/lib/auth/token-store';
 import { env } from '@/lib/env';
 
 // Composition root: wires the pieces into the one session the app uses.
@@ -26,7 +26,7 @@ export const authStore = createAuthStore({ tokens, api: authApi, session });
 export function startAuth(): void {
   window.addEventListener('storage', (event) => {
     // key === null means the whole storage was cleared.
-    if (event.storageArea === storage && (event.key === REFRESH_KEY || event.key === null)) {
+    if (event.storageArea === storage && (event.key === SESSION_KEY || event.key === null)) {
       authStore.handleStorageChange();
     }
   });
