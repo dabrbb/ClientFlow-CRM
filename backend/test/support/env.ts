@@ -11,4 +11,5 @@ Object.assign(process.env, {
   JWT_REFRESH_EXPIRES: '7d',
   CORS_ORIGIN: '',
   TRUST_PROXY_HOPS: '0',
+  REFRESH_COOKIE_SECURE: 'true',
 });

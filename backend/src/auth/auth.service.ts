@@ -54,7 +54,14 @@ export class AuthService {
     };
   }
 
-  async logout(userId: number): Promise<boolean> {
+  // With a refresh token the session ends only if the token is still the current one: an old cookie
+  // must not sign out a newer session on another device.
+  async logout(userId: number, refreshToken?: string): Promise<boolean> {
+    if (refreshToken !== undefined) {
+      const user = await this.usersService.getUserById(userId);
+      if (!(await this.isCurrent(user, refreshToken))) return true;
+    }
+
     await this.usersService.updateRefreshToken(userId, null);
     return true;
   }
@@ -99,18 +106,16 @@ export class AuthService {
     await this.usersService.updateRefreshToken(userId, hash);
   }
 
+  private async isCurrent(user: User, refreshToken: string): Promise<boolean> {
+    return (
+      user.hashedRefreshToken !== null &&
+      (await bcrypt.compare(refreshToken.split('.')[2], user.hashedRefreshToken))
+    );
+  }
+
   async refreshTokens(userId: number, refreshToken: string): Promise<Tokens> {
     const user = await this.usersService.getUserById(userId);
-    if (user.disabledAt || !user.hashedRefreshToken) {
-      throw new ForbiddenException('Access denied');
-    }
-
-    const isRefreshTokenValid = await bcrypt.compare(
-      refreshToken.split('.')[2],
-      user.hashedRefreshToken,
-    );
-
-    if (!isRefreshTokenValid) {
+    if (user.disabledAt || !(await this.isCurrent(user, refreshToken))) {
       throw new ForbiddenException('Access denied');
     }
 

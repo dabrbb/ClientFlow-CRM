@@ -108,27 +108,30 @@ describe('OpenAPI document of the real controllers', () => {
       expect(op(key).security).toBeUndefined();
     });
 
-    it('POST /auth/refresh takes the refresh token, POST /auth/logout the access token', () => {
-      expect(op('POST /auth/refresh').security).toEqual([{ 'refresh-bearer': [] }]);
-      expect(op('POST /auth/logout').security).toEqual([{ bearer: [] }]);
+    // Each entry is one way in; any of them is enough.
+    it('refresh and logout also take the refresh cookie', () => {
+      const cookie = { 'refresh-cookie': [] };
+      expect(op('POST /auth/refresh').security).toEqual([cookie, { 'refresh-bearer': [] }]);
+      expect(op('POST /auth/logout').security).toEqual([cookie, { bearer: [] }]);
     });
 
     it('every other route takes the access token and documents 401', () => {
       const protectedRoutes = operations().filter(
-        ([key]) => ![...publicRoutes, 'POST /auth/refresh'].includes(key),
+        ([key]) => ![...publicRoutes, 'POST /auth/refresh', 'POST /auth/logout'].includes(key),
       );
 
-      expect(protectedRoutes).toHaveLength(36);
+      expect(protectedRoutes).toHaveLength(35);
       for (const [key, operation] of protectedRoutes) {
         expect({ key, security: operation.security }).toEqual({ key, security: [{ bearer: [] }] });
         expect({ key, has401: '401' in operation.responses }).toEqual({ key, has401: true });
       }
     });
 
-    it('declares both bearer schemes', () => {
+    it('declares the schemes', () => {
       expect(Object.keys(document.components?.securitySchemes ?? {})).toEqual([
         'bearer',
         'refresh-bearer',
+        'refresh-cookie',
       ]);
     });
   });

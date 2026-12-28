@@ -1,4 +1,4 @@
-import request from 'supertest';
+import request, { type Response } from 'supertest';
 import { createAccount } from './support/actors';
 import { E2eApp, startE2eApp } from './support/e2e-app';
 
@@ -105,6 +105,70 @@ describe('Authentication (e2e)', () => {
         .expect(200);
 
       await refresh(first.refreshToken).expect(403);
+    });
+
+    describe('as a cookie', () => {
+      const cookieOf = (response: Response) => response.get('Set-Cookie')?.[0] ?? '';
+      const send = (route: 'refresh' | 'logout', setCookie: string) =>
+        http().post(`/auth/${route}`).set('Cookie', setCookie.split(';')[0]);
+      let cookie: string;
+
+      beforeEach(async () => {
+        cookie = cookieOf(await login().expect(200));
+      });
+
+      it('is closed to scripts, other sites and other routes, and lives as long as the token', () => {
+        expect(cookie).toMatch(/^cf_refresh=[\w-]+\.[\w-]+\.[\w-]+; /);
+        expect(cookie.split('; ').slice(1)).toEqual([
+          'Path=/auth',
+          expect.stringMatching(/^Expires=/),
+          'HttpOnly',
+          'Secure',
+          'SameSite=Strict',
+        ]);
+        const expires = Date.parse(/Expires=([^;]+)/.exec(cookie)![1]);
+        const week = 7 * 24 * 60 * 60 * 1000;
+        expect(Math.abs(expires - Date.now() - week)).toBeLessThan(60_000);
+      });
+
+      it('is enough to refresh, and is replaced each time', async () => {
+        const response = await send('refresh', cookie).expect(200);
+        const next = cookieOf(response);
+
+        await me(tokensOf(response).accessToken).expect(200);
+        const refused = await send('refresh', cookie).expect(403);
+        expect(refused.get('Set-Cookie')).toBeUndefined();
+        await send('refresh', next).expect(200);
+      });
+
+      it('is enough to sign out, also with an access token that no longer works', async () => {
+        const response = await send('logout', cookie).auth('expired', { type: 'bearer' });
+
+        expect(response.status).toBe(200);
+        expect(cookieOf(response)).toMatch(/^cf_refresh=; Path=\/auth; Expires=Thu, 01 Jan 1970/);
+        await send('refresh', cookie).expect(403);
+      });
+
+      it('an old one does not sign out the newer session', async () => {
+        const newer = cookieOf(await login().expect(200));
+
+        await send('logout', cookie).expect(200);
+        await send('refresh', newer).expect(200);
+      });
+
+      it('is refused when another site makes the request', async () => {
+        const foreign = 'http://evil.example.com';
+        await send('refresh', cookie).set('Origin', foreign).expect(403);
+        await send('logout', cookie).set('Origin', foreign).expect(403);
+        const signIn = await login().set('Origin', foreign).expect(403);
+        expect(signIn.get('Set-Cookie')).toBeUndefined();
+
+        await send('refresh', cookie).expect(200);
+      });
+
+      it('does not open any other route', async () => {
+        await http().get('/users/me').set('Cookie', cookie.split(';')[0]).expect(401);
+      });
     });
 
     it('takes each token only where it belongs', async () => {

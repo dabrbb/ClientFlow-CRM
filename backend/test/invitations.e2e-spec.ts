@@ -39,6 +39,14 @@ describe('Invitations (e2e)', () => {
     http().post('/auth/login').send({ email, password: PERSON.password });
   const users = () => e2e.prisma.user.count({ where: { email: EMAIL } });
 
+  it('cannot be accepted from the page of another site', async () => {
+    const { token } = await invite();
+
+    await accept(token).set('Origin', 'http://evil.example.com').expect(403);
+    expect(await users()).toBe(0);
+    await accept(token).expect(201);
+  });
+
   it('goes from the invitation to a signed-in manager', async () => {
     const { token } = await invite({ email: 'Anna@Example.com' });
 
@@ -47,6 +55,7 @@ describe('Invitations (e2e)', () => {
 
     const accepted = await accept(token).expect(201);
     expect(accepted.body).toMatchObject({ user: { name: 'Anna', email: EMAIL, role: 'MANAGER' } });
+    expect(accepted.get('Set-Cookie')?.[0]).toMatch(/^cf_refresh=.+HttpOnly/);
     const { accessToken } = accepted.body as { accessToken: string };
     await http().get('/users/me').set('Authorization', `Bearer ${accessToken}`).expect(200);
     await login().expect(200);

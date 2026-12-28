@@ -15,8 +15,10 @@ import { ActivityController } from 'src/activity/activity.controller';
 import { AppController } from 'src/app.controller';
 import { AuthController } from 'src/auth/auth.controller';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { LogoutGuard } from 'src/auth/guards/logout.guard';
 import { RateLimitGuard } from 'src/auth/guards/rate-limit.guard';
 import { RefreshTokenGuard } from 'src/auth/guards/refresh-token.guard';
+import { SameOriginGuard } from 'src/auth/guards/same-origin.guard';
 import { ClientsController } from 'src/clients/clients.controller';
 import { ROLES_KEY } from 'src/common/decorators/roles.decorator';
 import { RolesGuard } from 'src/common/guards/roles.guard';
@@ -28,7 +30,7 @@ import { NotesController } from 'src/notes/notes.controller';
 import { TasksController } from 'src/tasks/tasks.controller';
 import { InvitationsController } from 'src/invitations/invitations.controller';
 import { UsersController } from 'src/users/users.controller';
-import { BEARER_AUTH, REFRESH_BEARER_AUTH } from './setup-swagger';
+import { BEARER_AUTH, REFRESH_BEARER_AUTH, REFRESH_COOKIE_AUTH } from './setup-swagger';
 
 // A guard against forgetting the documentation, like logged-routes.spec.ts is for the audit log:
 // a new route, or a change of the guards or DTOs of an old one, that the Swagger annotations do
@@ -208,13 +210,22 @@ describe('documented routes', () => {
       const statuses = Object.keys(responsesOf(controller, handler));
 
       if (guards.includes(RefreshTokenGuard)) {
-        expect(security).toEqual([REFRESH_BEARER_AUTH]);
+        expect(security.sort()).toEqual([REFRESH_BEARER_AUTH, REFRESH_COOKIE_AUTH]);
+        expect(statuses).toContain('401');
+      } else if (guards.includes(LogoutGuard)) {
+        expect(security.sort()).toEqual([BEARER_AUTH, REFRESH_COOKIE_AUTH]);
         expect(statuses).toContain('401');
       } else if (guards.includes(JwtAuthGuard)) {
         expect(security).toEqual([BEARER_AUTH]);
         expect(statuses).toContain('401');
       } else {
         expect(security).toEqual([]);
+      }
+    });
+
+    it('documents 403 when the route refuses other sites', () => {
+      if (guardsOf(controller, handler).includes(SameOriginGuard)) {
+        expect(Object.keys(responsesOf(controller, handler))).toContain('403');
       }
     });
 
