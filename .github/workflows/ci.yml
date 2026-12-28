@@ -13,8 +13,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# No database, .env file or GitHub secret is used: the tests replace Prisma with a mock and bring
-# their own test values. Every check runs even if an earlier one failed, so one run shows all the
+# No .env file or GitHub secret is used: the tests bring their own values, and only the e2e job has a
+# database, an empty one of its own. Every check runs even if an earlier one failed, so one run shows all the
 # problems; only a failed install (or a failed Prisma generate) skips the rest.
 jobs:
   backend:
@@ -63,6 +63,48 @@ jobs:
       - name: Audit production dependencies
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm audit --omit=dev --omit=optional --audit-level=high
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      # The same database as in docker-compose.test.yml, which is where the tests look by default.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: clientflow_test
+          POSTGRES_PASSWORD: clientflow_test
+          POSTGRES_DB: clientflow_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U clientflow_test -d clientflow_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      # Applies the migrations first, so they are checked as well.
+      - name: End-to-end tests
+        run: npm run test:e2e
 
   frontend:
     runs-on: ubuntu-latest
