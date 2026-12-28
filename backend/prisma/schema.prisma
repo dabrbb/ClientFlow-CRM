@@ -100,6 +100,9 @@ model Deal {
 
   tasks Task[]
   notes Note[]
+
+  // PostgreSQL does not index foreign keys by itself.
+  @@index([clientId])
 }
 
 model Task {
@@ -116,6 +119,10 @@ model Task {
 
   dealId Int?
   deal   Deal? @relation(fields: [dealId], references: [id])
+
+  // Tasks of one person: "mine", the dashboard and the open-task check before leaving a client.
+  @@index([assigneeId])
+  @@index([dealId])
 }
 
 model Note {
@@ -129,6 +136,8 @@ model Note {
 
   dealId Int
   deal   Deal @relation(fields: [dealId], references: [id])
+
+  @@index([dealId])
 }
 
 model ActivityLog {
