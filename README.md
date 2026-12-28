@@ -394,11 +394,12 @@ The project is built in 15 stages, each finished stage landing as its own commit
 **After the plan, done**
 - [x] CI: GitHub Actions on every pull request
 - [x] Limits on sign-in and registration attempts
+- [x] HTTP security headers for the API and the web app
 - [x] End-to-end tests against a real database, also in CI
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 
 **Next**
-- [ ] Security: HTTP security headers, control over who can register, the refresh token in an HttpOnly cookie
+- [ ] Security: control over who can register, the refresh token in an HttpOnly cookie
 - [ ] Public demo deployment (after the security work)
 
 ## Author

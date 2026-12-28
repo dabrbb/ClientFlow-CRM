@@ -46,7 +46,10 @@ server for the same project (it prints the PID of the running one).
 - `nginx.conf` answers unknown paths with `index.html` (so `/deals/5` opens directly) and passes `/api/...` on to the
   API container without the `/api` part. The browser talks to one address, so the API's port and CORS do not matter.
 - The image is built with `VITE_API_URL=/api`. Swagger stays on the API's own port (`http://localhost:3000/api/docs`).
-- It serves plain HTTP and sets no security headers yet: do not put it on the internet as it is.
+- `nginx.conf` also sends the security headers. The Content Security Policy lets the page load scripts, styles, fonts
+  and data from its own address only: a new outside source (a font, an image host, another API address) must be added
+  there or the browser blocks it. The Vite dev server does not send these headers, so check such a change in Docker.
+- It serves plain HTTP: put something that adds HTTPS in front of it before it goes on the internet.
 
 ## Pages and layout
 
@@ -643,7 +646,8 @@ the whole list. The page is read-only: the API cannot create, change or disable 
 - **The refresh token in `localStorage` can be stolen by any script that runs on the page (XSS).**
   This is a deliberate, temporary choice: the API returns tokens in the response body and uses no
   cookies. The plan is a later stage with HttpOnly + Secure cookies (needs backend changes: cookie
-  issue and check, CORS credentials, CSRF protection) plus a Content Security Policy. Until then:
+  issue and check, CORS credentials, CSRF protection). The Content Security Policy of the Docker image
+  already stops injected scripts from running, but it is a second line of defence. Until then:
   never render untrusted HTML, add no third-party scripts and keep dependencies audited.
 - **One session per user.** The API keeps a single refresh session: signing in elsewhere ends the
   session of the other browser at its next refresh.
