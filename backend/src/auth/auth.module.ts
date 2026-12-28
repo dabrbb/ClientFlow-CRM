@@ -4,9 +4,11 @@ import { AuthService } from './auth.service';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UsersModule } from 'src/users/users.module';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
+import { RATE_LIMITS } from './rate-limits';
 
 @Module({
   controllers: [AuthController],
@@ -15,6 +17,7 @@ import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
     UsersModule,
     PrismaModule,
     ConfigModule,
+    ThrottlerModule.forRoot(RATE_LIMITS),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

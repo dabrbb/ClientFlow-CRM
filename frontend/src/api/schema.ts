@@ -1122,6 +1122,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description More than 10 attempts in 5 minutes for one email, or 100 from one address */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     AuthController_register: {
@@ -1156,6 +1165,15 @@ export interface operations {
             };
             /** @description A user with this email already exists (also when two requests race) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description More than 20 registrations in an hour from one address */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

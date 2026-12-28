@@ -44,8 +44,8 @@ interface Schema {
 // change here is a deliberate change of the API contract: update it together with the route.
 const STATUS_TABLE: Record<string, [success: number, errors: number[]]> = {
   'GET /': [200, []],
-  'POST /auth/login': [200, [400, 401]],
-  'POST /auth/register': [201, [400, 409]],
+  'POST /auth/login': [200, [400, 401, 429]],
+  'POST /auth/register': [201, [400, 409, 429]],
   'POST /auth/logout': [200, [401]],
   'POST /auth/refresh': [200, [401, 403, 404]],
   'GET /users/me': [200, [401, 404]],

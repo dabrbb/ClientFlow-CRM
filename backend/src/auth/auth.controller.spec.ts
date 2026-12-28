@@ -1,6 +1,8 @@
 import { Test } from '@nestjs/testing';
 import { Role } from '@prisma/client';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthController } from './auth.controller';
+import { RATE_LIMITS } from './rate-limits';
 import { AuthService, Tokens } from './auth.service';
 import type { JwtPayload, JwtRefreshPayload } from './interfaces/jwt-payload.interface';
 
@@ -19,6 +21,7 @@ describe('AuthController', () => {
     jest.clearAllMocks();
 
     const moduleRef = await Test.createTestingModule({
+      imports: [ThrottlerModule.forRoot(RATE_LIMITS)],
       controllers: [AuthController],
       providers: [{ provide: AuthService, useValue: authService }],
     }).compile();
