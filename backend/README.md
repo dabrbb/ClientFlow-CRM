@@ -410,7 +410,7 @@ npm run test:e2e        # applies the migrations and runs the tests
 npm run test:db:down    # removes it
 ```
 
-The tests empty every table, so they never use `DATABASE_URL` or `backend/.env`. The address comes from `TEST_DATABASE_URL` (by default the database above), and they refuse to start when the name of the database does not end in `_test`. For now they cover registration, sign-in and the refresh session, and CI does not run them yet.
+The tests empty every table, so they never use `DATABASE_URL` or `backend/.env`. The address comes from `TEST_DATABASE_URL` (by default the database above), and they refuse to start when the name of the database does not end in `_test`. They cover sign-in and the refresh session, simultaneous requests (closing a deal, claiming a client), paging and search, who sees what, the archive, leaving a client and the activity log. CI does not run them yet.
 
 CI (GitHub Actions) runs the type-check, lint, the suite above, the build and `npm audit` on every pull request.
 
