@@ -1,0 +1,28 @@
+# A throwaway PostgreSQL for the e2e tests (backend/test). It has nothing to do with the main stack:
+# another project name, another port, and the data lives in memory only.
+#
+#   cd backend
+#   npm run test:db:up
+#   npm run test:e2e
+#   npm run test:db:down
+
+name: clientflow-test
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      # Not a secret: the database is empty, local and gone when the container stops.
+      POSTGRES_USER: clientflow_test
+      POSTGRES_PASSWORD: clientflow_test
+      POSTGRES_DB: clientflow_test
+    ports:
+      - '127.0.0.1:5434:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: while the image initializes, the server listens on its socket only.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U clientflow_test -d clientflow_test']
+      interval: 1s
+      timeout: 3s
+      retries: 30

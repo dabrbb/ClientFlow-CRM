@@ -10,7 +10,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
     const pool = new Pool({
       connectionString: configService.get('DATABASE_URL'),
     });
-    super({ adapter: new PrismaPg(pool) });
+    // The pool is ours, so by default $disconnect leaves its connections open.
+    super({ adapter: new PrismaPg(pool, { disposeExternalPool: true }) });
   }
 
   async onModuleInit() {
