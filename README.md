@@ -2,7 +2,7 @@
 
 A CRM for a small team: a REST API and a web app for clients, sales deals, tasks and notes, with JWT authentication, roles, per-client access (a manager works only with the clients assigned to them), a dashboard and an audit log. The API is documented with Swagger/OpenAPI and reports every error in one format.
 
-> **Status.** The backend and the web app are complete as planned, documented and covered by tests. The whole project runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data, and GitHub Actions checks every pull request. It is **not ready for a public server yet**: security hardening and end-to-end tests are still ahead, see the [roadmap](#roadmap).
+> **Status.** The backend and the web app are complete as planned, documented and covered by tests. The whole project runs with one command through [Docker Compose](#run-with-docker), with a seed for the first admin and optional demo data, and GitHub Actions checks every pull request. It is **not ready for a public server yet**: security hardening is still ahead, see the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -12,7 +12,7 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 - **JWT** access and refresh tokens with **Passport**, passwords hashed with **bcryptjs**
 - **class-validator** / **class-transformer** for request validation
 - **Swagger / OpenAPI** (`@nestjs/swagger`) for the API documentation
-- **Jest** and **supertest** for tests
+- **Jest** and **supertest** for tests, the end-to-end ones against a real PostgreSQL
 
 **Frontend**
 - **React 19**, **TypeScript** and **Vite 8**, **Tailwind CSS 4** with **shadcn/ui**
@@ -70,7 +70,7 @@ A CRM for a small team: a REST API and a web app for clients, sales deals, tasks
 **Quality**
 - Environment variables validated at startup: the app refuses to boot with a missing secret or a malformed duration
 - Global `ValidationPipe` with whitelisting: unknown fields are rejected with 400
-- **More than 2300 backend tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database) and **more than 1400 frontend tests**; date handling is checked under several time zones
+- **More than 2300 backend tests** (services, repositories, DTOs, HTTP controllers, and integration tests that boot the real application module with a mocked database) and **more than 1400 frontend tests**; **end-to-end tests** run the whole API against a real PostgreSQL (simultaneous requests, access rules, archiving, sign-in); date handling is checked under several time zones
 
 ## Error format
 
@@ -330,6 +330,9 @@ Run the tests:
 ```bash
 npm test
 npm run test:cov              # with coverage report
+npm run test:db:up            # a separate test database in Docker, for the next command
+npm run test:e2e              # end-to-end tests
+npm run test:db:down          # remove the test database
 ```
 
 The environment variables, all commands and the project notes are in [backend/README.md](backend/README.md).
@@ -390,11 +393,11 @@ The project is built in 15 stages, each finished stage landing as its own commit
 
 **After the plan, done**
 - [x] CI: GitHub Actions on every pull request
+- [x] End-to-end tests against a real database, also in CI
 - [x] Web frontend (scaffold, app shell, sign-in, Dashboard, Clients list, client pool with Claim and admin client creation, client details with editing, deals and managers, archive and restore, the Deals list and deal card, creating and editing deals and changing their stage, the notes of a deal, the Tasks list, creating, editing and handing over tasks, the tasks of a deal, the admin pages Activity and Users, Dashboard links and a Docker image)
 
 **Next**
 - [ ] Security: HTTP security headers, limits on sign-in attempts, control over who can register, the refresh token in an HttpOnly cookie
-- [ ] End-to-end tests against a real database
 - [ ] Public demo deployment (after the security work)
 
 ## Author
