@@ -10,7 +10,6 @@ import { UsersService } from 'src/users/users.service';
 import * as bcrypt from 'bcryptjs';
 import { Role, User } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
-import { StringValue } from 'ms';
 import { LoginDto } from './dto/login.dto';
 import { randomUUID } from 'node:crypto';
 
@@ -88,12 +87,12 @@ export class AuthService {
 
     const accessTokenOptions: JwtSignOptions = {
       secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
-      expiresIn: this.configService.getOrThrow<StringValue>('JWT_ACCESS_EXPIRES'),
+      expiresIn: this.configService.getOrThrow<JwtSignOptions['expiresIn']>('JWT_ACCESS_EXPIRES'),
     };
 
     const refreshTokenOptions: JwtSignOptions = {
       secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
-      expiresIn: this.configService.getOrThrow<StringValue>('JWT_REFRESH_EXPIRES'),
+      expiresIn: this.configService.getOrThrow<JwtSignOptions['expiresIn']>('JWT_REFRESH_EXPIRES'),
     };
 
     const [accessToken, refreshToken] = await Promise.all([
