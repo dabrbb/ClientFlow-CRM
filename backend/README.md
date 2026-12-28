@@ -383,7 +383,8 @@ npm run start:debug    # dev server with the debugger and watch
 npm run build          # compile to dist/
 npm run start:prod     # run the compiled build (node dist/main)
 npm run seed           # create the first admin / demo data from dist/ (build first, see Seed)
-npm test               # the whole suite
+npm test               # the whole suite except the e2e tests
+npm run test:e2e       # the e2e tests (see Tests)
 npm run test:watch     # tests in watch mode
 npm run test:cov       # with coverage (written to coverage/)
 npm run lint           # ESLint, report only
@@ -401,7 +402,17 @@ The suite runs with `npm test` (single file: `npm test -- src/auth/auth.service.
 
 Always go through `npm test`: several dependencies are ESM-only and Jest needs Node's `--experimental-vm-modules` flag, which the script sets (Node prints an `ExperimentalWarning` for it; it is harmless). Date-dependent code should be checked under several time zones, for example `TZ=Asia/Tokyo npm test` on Linux or macOS. On Windows use PowerShell (`$env:TZ='Asia/Tokyo'; npm test; Remove-Item Env:TZ`): Git Bash does not pass the zone name on to Node.
 
-The e2e script (`npm run test:e2e`) does not work yet: it still contains the starter test. End-to-end tests against a real database are a separate task. CI (GitHub Actions) runs the type-check, lint, the suite above, the build and `npm audit` on every pull request.
+**End-to-end tests** (`test/`) run the whole application against a real PostgreSQL, because a mock cannot show what the database does with simultaneous requests. They need Docker:
+
+```bash
+npm run test:db:up      # a separate, empty PostgreSQL on 127.0.0.1:5434, kept in memory only
+npm run test:e2e        # applies the migrations and runs the tests
+npm run test:db:down    # removes it
+```
+
+The tests empty every table, so they never use `DATABASE_URL` or `backend/.env`. The address comes from `TEST_DATABASE_URL` (by default the database above), and they refuse to start when the name of the database does not end in `_test`. For now they cover registration, sign-in and the refresh session, and CI does not run them yet.
+
+CI (GitHub Actions) runs the type-check, lint, the suite above, the build and `npm audit` on every pull request.
 
 ### Notes
 
