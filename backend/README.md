@@ -6,7 +6,7 @@ The project overview, the architecture diagram, the roadmap and the **Docker Com
 
 ## What it does
 
-- **Authentication.** Login, logout and refresh; accounts by invitation only. Short-lived access token plus a refresh token that is rotated on every refresh. Roles: `ADMIN` and `MANAGER`.
+- **Authentication.** Login, logout and refresh; accounts by [invitation](#invitations) only, and an admin can [disable](#disabling-a-user) a user. Short-lived access token plus a refresh token that is rotated on every refresh and lives in an [HttpOnly cookie](#the-refresh-cookie). Roles: `ADMIN` and `MANAGER`.
 - **Clients.** Created by an admin into a pool; a manager takes a client from the pool, and several managers can work on one client. Pagination, search, filters and sorting. A client can be **archived** and **restored** (see [Archiving clients](#archiving-clients)).
 - **Deals.** Linked to a client, with stages `NEW`, `QUALIFICATION`, `NEGOTIATION`, `WON`, `LOST` (`WON` and `LOST` are final) and an optional expected close date.
 - **Tasks.** Assigned to a user, optionally linked to a deal, with a status endpoint and a `?mine=true` filter.
@@ -25,7 +25,7 @@ With the server running (and not started with `NODE_ENV=production`):
 - Swagger UI: `http://localhost:3000/api/docs`
 - OpenAPI JSON: `http://localhost:3000/api/docs-json`
 
-In production mode neither URL is served (both answer 404). Routes are grouped by tag (Auth, Users, Clients, Deals, Tasks, Notes, Dashboard, Activity log, Health). Each route lists its summary, the access rules, the request and response schemas and the error statuses it can return.
+In production mode neither URL is served (both answer 404). Routes are grouped by tag (Auth, Users, Invitations, Clients, Deals, Tasks, Notes, Dashboard, Activity log, Health). Each route lists its summary, the access rules, the request and response schemas and the error statuses it can return.
 
 To try protected routes, log in (`POST /auth/login`), copy the `accessToken` and press **Authorize**. The browser handles the `refresh-cookie` scheme by itself: after a sign-in in Swagger, refresh and logout work without a token.
 
@@ -447,7 +447,7 @@ npm run test:e2e        # applies the migrations and runs the tests
 npm run test:db:down    # removes it
 ```
 
-The tests empty every table, so they never use `DATABASE_URL` or `backend/.env`. The address comes from `TEST_DATABASE_URL` (by default the database above), and they refuse to start when the name of the database does not end in `_test`. They cover sign-in and the refresh session, simultaneous requests (closing a deal, claiming a client), paging and search, who sees what, the archive, leaving a client and the activity log.
+The tests empty every table, so they never use `DATABASE_URL` or `backend/.env`. The address comes from `TEST_DATABASE_URL` (by default the database above), and they refuse to start when the name of the database does not end in `_test`. They cover sign-in and the refresh session, invitations, disabling users, simultaneous requests (closing a deal, claiming a client), paging and search, who sees what, the archive, leaving a client and the activity log.
 
 CI (GitHub Actions) runs the type-check, lint, both suites, the build and `npm audit` on every pull request.
 

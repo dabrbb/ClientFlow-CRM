@@ -1,7 +1,7 @@
 # ClientFlow CRM: frontend
 
 The web client of ClientFlow CRM. **Status: the planned stages (F0 to F21) are done.** It has sign-in, the Dashboard,
-clients (list, pool, archive, client page), deals (list and deal page with its tasks and notes), tasks, and two admin
+the page of an invitation link, clients (list, pool, archive, client page), deals (list and deal page with its tasks and notes), tasks, and two admin
 pages, Activity and Users. It runs from Docker Compose together with the API, or with the Vite dev server.
 
 ## Stack
@@ -79,7 +79,7 @@ server for the same project (it prints the PID of the running one).
 - **Topbar:** menu button, the title of the current section (also set as `document.title`) and an
   empty slot for future user actions. There are no breadcrumbs.
 - The routes are a code-based tree in `src/app/router/routes.tsx` (no generated files). Section
-  names, icons and descriptions live in one list, `src/components/layout/nav-items.ts`.
+  names and icons live in one list, `src/components/layout/nav-items.ts`.
 
 ## Configuration
 
@@ -89,7 +89,7 @@ server for the same project (it prints the PID of the running one).
 
 Vite puts every `VITE_*` variable into the public JavaScript bundle, so never put a secret in this
 file. `src/lib/env.ts` checks the value at startup and fails with a clear message if it is missing
-or not an `http(s)` URL. Changing `.env` needs a dev-server restart.
+or is neither an `http(s)` URL nor a path such as `/api`. Changing `.env` needs a dev-server restart.
 
 ## Scripts
 
@@ -692,14 +692,15 @@ src/
   features/dashboard/            the Dashboard sections
   features/deals/                the Deals list (URL state and filter/sort/page logic in deals-query, table, toolbar, StageBadge, content), the deal card (DealDetailsContent, deal-id) and its writes: creating (CreateDealDialog, DealForm, DealClientPicker, create-deal-* state and result), editing (EditableDealCard, EditDealPanel, EditDealForm, edit-deal-* state and notice) and stage change (StageChangeAction, StageChangeDialog, StageChangeForm, stage-change, stage-change-run); deal-form (rules and request bodies) and deal-notice (the words after a write) are shared by all three
   features/activity/             the audit log: activity-query (URL state, API query), describe-activity (records in words; used by the Dashboard too), ActivityToolbar, ActivityContent
-  features/users/                the user list: users-query, UsersToolbar, UsersTable, UsersContent
+  features/users/                the Users page: the list (users-query, UsersToolbar, UsersTable, UsersContent), invitations (InviteDialog, InvitationsCard, invite), disabling and enabling (UserAccessDialog, user-access)
+  features/invite/               accept-form: the rules and answers of the invitation page
   features/tasks/                the Tasks list: tasks-query (URL state, filter, sort, page), task-rules (open, overdue; used by the Dashboard too), TasksToolbar, TasksTable, TasksContent, TaskStatusMenu; writes: CreateTaskDialog, EditTaskDialog, TaskFields, TaskDealPicker, task-form (rules, bodies), task-update (one PATCH, one read), task-notice, use-assignees, use-task-writes (shared by the Tasks page and the deal page); DealTasksSection, DealTasksCard, deal-tasks
   features/notes/                the notes of a deal: NotesSection (state and requests), NotesCard, NoteForm and DeleteNoteConfirm (stateless), DeleteNoteDialog, note-form (text rules), note-notice (the words after a write)
   features/clients/              lists (Clients, Pool, Archived: tables, toolbar, tabs, pagination, ListCard, URL state), client details (card, edit, managers) and the actions with their notices (claim, create, update, add/remove manager, archive, restore)
-  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Tasks, Activity, Users, Login)
+  pages/                         the pages (Dashboard, Clients, Pool, Archived, Client details, Deals, Deal details, Tasks, Activity, Users, Login, Invite)
   hooks/use-mobile.ts            breakpoint hook used by the sidebar
   lib/api/                       axios client, ApiError, one file per group of endpoints (endpoints/)
-  lib/auth/                      tokens, refresh, session store, safe redirect
+  lib/auth/                      access token and session flag, refresh, session store, safe redirect
   lib/format.ts, lib/labels.ts   shared number/date formatting and enum labels
   lib/use-api-resource.ts        the loading hook used by every screen that reads
   lib/use-api-action.ts          the writing hook (one request at a time, no retry, no cache), used by every write: clients, managers, deals, tasks and notes
