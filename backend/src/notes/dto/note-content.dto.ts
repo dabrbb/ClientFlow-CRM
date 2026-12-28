@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsString, Length } from 'class-validator';
-import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsStorableText } from 'src/common/validation/storable-text.decorator';
 
 // Used for both create and update: a note has only one editable field, and it is required.
 export class NoteContentDto {
@@ -15,6 +15,6 @@ export class NoteContentDto {
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @Length(1, 5000)
-  @NoNullCharacter()
+  @IsStorableText()
   content!: string;
 }

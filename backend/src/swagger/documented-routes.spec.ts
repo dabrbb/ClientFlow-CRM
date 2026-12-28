@@ -289,15 +289,22 @@ describe('documented routes', () => {
         }
       });
 
-      // PostgreSQL refuses an integer above int4 and a text with NUL, and that would be a 500.
-      it('limits every integer and refuses NUL in every text except a password', () => {
+      // PostgreSQL refuses an integer above int4, a text with NUL or broken Unicode and a moment after
+      // the year 9999, and that would be a 500.
+      it('limits every integer, text (except a password) and date-time to what can be stored', () => {
         const metadata = getMetadataStorage().getTargetValidationMetadatas(dto, '', false, false);
         const having = (rule: string) =>
           metadata.filter((m) => m.name === rule).map((m) => m.propertyName);
 
         expect(having('max')).toEqual(expect.arrayContaining(having('isInt')));
-        expect(having('noNullCharacter')).toEqual(
+        expect(having('isStorableText')).toEqual(
           expect.arrayContaining(having('isString').filter((name) => name !== 'password')),
+        );
+        // expectedCloseDate is a day with no offset, so it cannot leave the year it names.
+        expect(having('isUntilYear9999')).toEqual(
+          expect.arrayContaining(
+            having('isIso8601').filter((name) => name !== 'expectedCloseDate'),
+          ),
         );
       });
     });

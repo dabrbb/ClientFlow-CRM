@@ -11,7 +11,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { INT4_MAX } from 'src/common/validation/int4';
-import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsStorableText } from 'src/common/validation/storable-text.decorator';
 import { IsDueDate } from './due-date.decorator';
 
 export class UpdateTaskDto {
@@ -25,14 +25,14 @@ export class UpdateTaskDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @Length(2, 100)
-  @NoNullCharacter()
+  @IsStorableText()
   title?: string;
 
   @ApiPropertyOptional({ type: String, minLength: 2, maxLength: 1000, nullable: true })
   @IsOptional()
   @IsString()
   @Length(2, 1000)
-  @NoNullCharacter()
+  @IsStorableText()
   description?: string | null;
 
   @ApiPropertyOptional({

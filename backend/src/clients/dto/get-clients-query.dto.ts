@@ -14,7 +14,8 @@ import {
 } from 'class-validator';
 import { DATE_OR_INSTANT } from 'src/common/validation/date-or-instant';
 import { INT4_MAX } from 'src/common/validation/int4';
-import { NoNullCharacter } from 'src/common/validation/no-null-character.decorator';
+import { IsStorableText } from 'src/common/validation/storable-text.decorator';
+import { IsUntilYear9999 } from 'src/common/validation/until-year-9999.decorator';
 
 export class GetClientsQueryDto {
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: INT4_MAX, default: 1 })
@@ -36,7 +37,7 @@ export class GetClientsQueryDto {
   @ApiPropertyOptional({ description: 'Text to look for in the client fields' })
   @IsOptional()
   @IsString()
-  @NoNullCharacter()
+  @IsStorableText()
   search?: string;
 
   @ApiPropertyOptional({ enum: ClientStatus, enumName: 'ClientStatus' })
@@ -74,6 +75,7 @@ export class GetClientsQueryDto {
     message:
       'createdAfter must be YYYY-MM-DD or an ISO 8601 date-time ending with Z or an offset like +03:00',
   })
+  @IsUntilYear9999()
   createdAfter?: string;
 
   @ApiPropertyOptional({ enum: ['name', 'createdAt'], default: 'createdAt' })
