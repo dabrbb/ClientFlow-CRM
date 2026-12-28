@@ -26,6 +26,10 @@ describe('DealsService', () => {
       Parameters<DealsRepository['findAll']>
     >(),
     update: jest.fn<ReturnType<DealsRepository['update']>, Parameters<DealsRepository['update']>>(),
+    updateFromStages: jest.fn<
+      ReturnType<DealsRepository['updateFromStages']>,
+      Parameters<DealsRepository['updateFromStages']>
+    >(),
     statsByStage: jest.fn<
       ReturnType<DealsRepository['statsByStage']>,
       Parameters<DealsRepository['statsByStage']>
@@ -73,6 +77,8 @@ describe('DealsService', () => {
 
   const createdData = () => dealsRepository.create.mock.calls[0][0];
   const updatedData = () => dealsRepository.update.mock.calls[0][1];
+  // A request that carries a stage is written through its own, conditional update.
+  const stageData = () => dealsRepository.updateFromStages.mock.calls[0][1];
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -80,6 +86,7 @@ describe('DealsService', () => {
     dealsRepository.create.mockResolvedValue(makeDeal());
     dealsRepository.findById.mockResolvedValue(makeDeal());
     dealsRepository.update.mockResolvedValue(makeDeal());
+    dealsRepository.updateFromStages.mockResolvedValue(makeDeal());
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -156,6 +163,7 @@ describe('DealsService', () => {
         service.updateDeal(999, updateDto({ title: 'New title' }), manager),
       ).rejects.toThrow(new NotFoundException('Deal not found'));
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('leaves the date alone when it was not sent', async () => {
@@ -193,7 +201,7 @@ describe('DealsService', () => {
         manager,
       );
 
-      expect(updatedData()).toMatchObject({ title: 'New', value: 10, stage: DealStage.WON });
+      expect(stageData()).toMatchObject({ title: 'New', value: 10, stage: DealStage.WON });
     });
   });
 
@@ -224,17 +232,18 @@ describe('DealsService', () => {
 
     it.each(pairs)('%s -> %s is %s', async (from, to, _label, isAllowed) => {
       dealsRepository.findById.mockResolvedValue(makeDeal({ stage: from }));
-      dealsRepository.update.mockResolvedValue(makeDeal({ stage: to }));
+      dealsRepository.updateFromStages.mockResolvedValue(makeDeal({ stage: to }));
 
       const result = service.updateDeal(5, updateDto({ stage: to }), manager);
 
       if (isAllowed) {
         await expect(result).resolves.toHaveProperty('stage', to);
-        expect(dealsRepository.update).toHaveBeenCalledTimes(1);
-        expect(updatedData()).toMatchObject({ stage: to });
+        expect(dealsRepository.updateFromStages).toHaveBeenCalledTimes(1);
+        expect(stageData()).toMatchObject({ stage: to });
       } else {
         await expect(result).rejects.toBeInstanceOf(ConflictException);
         expect(dealsRepository.update).not.toHaveBeenCalled();
+        expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
       }
     });
 
@@ -281,6 +290,7 @@ describe('DealsService', () => {
           value: 10,
         });
         expect(dealsRepository.update.mock.calls[1][1].expectedCloseDate).toBeNull();
+        expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
       },
     );
 
@@ -291,7 +301,7 @@ describe('DealsService', () => {
 
         await service.updateDeal(5, updateDto({ title: 'New title', stage }), manager);
 
-        expect(updatedData()).toMatchObject({ title: 'New title', stage });
+        expect(stageData()).toMatchObject({ title: 'New title', stage });
       },
     );
 
@@ -302,6 +312,7 @@ describe('DealsService', () => {
         service.updateDeal(5, updateDto({ title: 'New title', stage: DealStage.NEW }), manager),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
     });
 
     it('answers 404, not 409, for a deal that does not exist', async () => {
@@ -311,6 +322,47 @@ describe('DealsService', () => {
         service.updateDeal(999, updateDto({ stage: DealStage.NEW }), manager),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(dealsRepository.update).not.toHaveBeenCalled();
+      expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateDeal when the stage changes between the read and the write', () => {
+    it.each([
+      [DealStage.LOST, ['NEW', 'QUALIFICATION', 'NEGOTIATION', 'LOST']],
+      [DealStage.NEW, ['NEW', 'QUALIFICATION', 'NEGOTIATION']],
+    ])('writes %s only over the stages that may move to it', async (stage, allowed) => {
+      await service.updateDeal(5, updateDto({ stage }), manager);
+
+      expect(dealsRepository.updateFromStages).toHaveBeenCalledWith(
+        5,
+        expect.objectContaining({ stage }),
+        allowed,
+      );
+      expect(dealsRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 with the stage the deal has now, and does not write again', async () => {
+      dealsRepository.findById
+        .mockResolvedValueOnce(makeDeal())
+        .mockResolvedValueOnce(makeDeal({ stage: DealStage.WON }));
+      dealsRepository.updateFromStages.mockResolvedValue(null);
+
+      await expect(
+        service.updateDeal(5, updateDto({ title: 'New', stage: DealStage.LOST }), manager),
+      ).rejects.toThrow(
+        new ConflictException('A WON deal cannot move to LOST: WON and LOST are final stages'),
+      );
+      expect(dealsRepository.updateFromStages).toHaveBeenCalledTimes(1);
+      expect(dealsRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when the caller can no longer see the deal', async () => {
+      dealsRepository.findById.mockResolvedValueOnce(makeDeal()).mockResolvedValueOnce(null);
+      dealsRepository.updateFromStages.mockResolvedValue(null);
+
+      await expect(
+        service.updateDeal(5, updateDto({ stage: DealStage.LOST }), manager),
+      ).rejects.toThrow(new NotFoundException('Deal not found'));
     });
   });
 
@@ -429,6 +481,7 @@ describe('DealsService', () => {
           NotFoundException,
         );
         expect(dealsRepository.update).not.toHaveBeenCalled();
+        expect(dealsRepository.updateFromStages).not.toHaveBeenCalled();
       });
     });
 

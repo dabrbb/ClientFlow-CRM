@@ -1,5 +1,5 @@
 import { DealStage } from '@prisma/client';
-import { canChangeStage } from './deal-stage';
+import { canChangeStage, stagesThatCanMoveTo } from './deal-stage';
 
 // The expected result of every transition, written out by hand and not derived from the rule.
 // The type makes the file stop compiling when a stage is added to the enum, so the new stage
@@ -60,5 +60,11 @@ describe('canChangeStage', () => {
     expect(canChangeStage(DealStage.WON, DealStage.NEW)).toBe(false);
     expect(canChangeStage(DealStage.NEW, DealStage.WON)).toBe(true);
     expect(canChangeStage(DealStage.NEW, DealStage.WON)).toBe(true);
+  });
+});
+
+describe('stagesThatCanMoveTo', () => {
+  it.each(stages)('lists every stage a deal may leave for %s', (to) => {
+    expect(stagesThatCanMoveTo(to)).toEqual(stages.filter((from) => expected[from][to]));
   });
 });

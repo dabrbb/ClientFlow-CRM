@@ -83,6 +83,23 @@ export class DealsRepository {
     }));
   }
 
+  // Writes only while the deal is in one of `stages`; null means it was not, and nothing was saved.
+  // The condition is part of the UPDATE itself, so a concurrent stage change cannot slip in between a
+  // check and the write: the second UPDATE waits for the first one and then sees its stage.
+  async updateFromStages(
+    id: number,
+    data: Prisma.DealUpdateManyMutationInput,
+    stages: DealStage[],
+  ): Promise<DealWithClient | null> {
+    const [deal] = await this.prisma.deal.updateManyAndReturn({
+      where: { id, stage: { in: stages } },
+      data,
+      include: { client: true },
+    });
+
+    return deal ?? null;
+  }
+
   async update(id: number, data: Prisma.DealUpdateInput): Promise<DealWithClient> {
     return this.prisma.deal.update({
       where: { id },

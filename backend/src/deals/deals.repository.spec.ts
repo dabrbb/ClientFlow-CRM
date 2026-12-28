@@ -12,6 +12,10 @@ describe('DealsRepository', () => {
       findFirst: jest.fn<Promise<DealWithClient | null>, [Prisma.DealFindFirstArgs]>(),
       findMany: jest.fn<Promise<DealWithClient[]>, [Prisma.DealFindManyArgs]>(),
       update: jest.fn<Promise<DealWithClient>, [Prisma.DealUpdateArgs]>(),
+      updateManyAndReturn: jest.fn<
+        Promise<DealWithClient[]>,
+        [Prisma.DealUpdateManyAndReturnArgs]
+      >(),
       groupBy: jest.fn<Promise<unknown>, [{ where: Prisma.DealWhereInput }]>(),
     },
   };
@@ -70,6 +74,35 @@ describe('DealsRepository', () => {
       where: { id: 5 },
       data,
       include: { client: true },
+    });
+  });
+
+  describe('updateFromStages', () => {
+    const data = { stage: DealStage.WON };
+
+    it('puts the allowed stages into the condition of the write itself', async () => {
+      const deal = { id: 5 } as DealWithClient;
+      prisma.deal.updateManyAndReturn.mockResolvedValue([deal]);
+
+      const result = await repository.updateFromStages(5, data, [DealStage.NEW, DealStage.WON]);
+
+      expect(result).toBe(deal);
+      expect(prisma.deal.updateManyAndReturn.mock.calls).toEqual([
+        [
+          {
+            where: { id: 5, stage: { in: [DealStage.NEW, DealStage.WON] } },
+            data,
+            include: { client: true },
+          },
+        ],
+      ]);
+      expect(prisma.deal.update).not.toHaveBeenCalled();
+    });
+
+    it('returns null when the deal was in none of them', async () => {
+      prisma.deal.updateManyAndReturn.mockResolvedValue([]);
+
+      await expect(repository.updateFromStages(5, data, [DealStage.NEW])).resolves.toBeNull();
     });
   });
 
