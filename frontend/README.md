@@ -190,9 +190,6 @@ Known limits:
 
 - **No manager filter**, no `createdAfter` control and no sorting by status, email or phone: the
   page only offers what was planned for this stage (the API has `managerId` and `createdAfter`).
-- **Ties are not stable.** The API sorts by one column with no tie-breaker, so clients with equal
-  names (or created at the same instant) can repeat or go missing across pages. Fixing it takes a
-  one-line backend change (`id` as a second sort key) that has not been made.
 - The list does not show who manages a client or whether it is in the pool: the API does not
   return that in the list.
 - If a search is submitted twice before the address bar has caught up with the first one, the

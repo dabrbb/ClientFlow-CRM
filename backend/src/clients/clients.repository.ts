@@ -122,9 +122,9 @@ export class ClientsRepository {
       where: this.buildWhere(filters),
       skip,
       take,
-      orderBy: {
-        [sort]: order,
-      },
+      // Equal names or dates have no order of their own in SQL, so a row could repeat on one page and
+      // be missing from the next. The id settles ties, in the same direction as the sort.
+      orderBy: [{ [sort]: order }, { id: order }],
     });
   }
 
@@ -151,7 +151,8 @@ export class ClientsRepository {
     return this.prisma.client.findMany({
       where: this.poolWhere,
       select: { id: true, name: true, status: true, createdAt: true },
-      orderBy: { createdAt: 'asc' },
+      // The id keeps pages stable when several clients share one timestamp.
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       skip: params.skip,
       take: params.take,
     });
