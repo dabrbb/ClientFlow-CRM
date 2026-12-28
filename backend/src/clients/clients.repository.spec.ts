@@ -125,9 +125,20 @@ describe('ClientsRepository', () => {
         where: active,
         skip: 20,
         take: 10,
-        orderBy: { name: 'asc' },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
       });
       expect(countArgs()).toEqual({ where: active });
+    });
+
+    it.each([
+      ['name', 'asc'],
+      ['name', 'desc'],
+      ['createdAt', 'asc'],
+      ['createdAt', 'desc'],
+    ] as const)('settles ties by id when sorting by %s %s', async (sort, order) => {
+      await repository.findAll({ ...paging, sort, order });
+
+      expect(findManyArgs()).toMatchObject({ orderBy: [{ [sort]: order }, { id: order }] });
     });
   });
 
@@ -184,13 +195,13 @@ describe('ClientsRepository', () => {
   describe('pool', () => {
     const noManagers = { ...active, managers: { none: {} } };
 
-    it('lists clients with no manager, oldest first, with only the public fields', async () => {
+    it('lists clients with no manager, oldest first with a stable tie-break, with only the public fields', async () => {
       await repository.findPool({ skip: 20, take: 10 });
 
       expect(findManyArgs()).toEqual({
         where: noManagers,
         select: { id: true, name: true, status: true, createdAt: true },
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         skip: 20,
         take: 10,
       });
