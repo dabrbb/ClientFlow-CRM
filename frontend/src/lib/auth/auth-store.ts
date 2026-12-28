@@ -38,7 +38,7 @@ export interface AuthStore {
   acceptInvitation(body: AcceptInvitationBody): Promise<void>;
   signOut(): Promise<void>;
   handleSessionEnded(reason: SessionEndReason): void;
-  /** Called when the refresh token in storage changed in another tab. */
+  /** Called when the session flag in storage changed in another tab. */
   handleStorageChange(): void;
 }
 
@@ -68,8 +68,23 @@ export function createAuthStore({ tokens, api, session }: AuthStoreOptions): Aut
     notice,
   });
 
+  // Ends the session on the server, which also removes the cookie: the page itself cannot. When that
+  // fails, the next start of the app tries again.
+  async function endOnServer(): Promise<void> {
+    try {
+      await api.logout();
+      tokens.clear();
+    } catch (error) {
+      // A 401 means that there is no session to end.
+      if (isApiError(error) && error.kind === 'unauthorized') tokens.clear();
+      else tokens.clearUntilSignedOut();
+    }
+  }
+
   async function restore(): Promise<void> {
-    if (!tokens.getRefresh()) {
+    // Before the sign-in page appears, so it cannot remove the cookie of a new session.
+    if (tokens.isSignOutPending()) await endOnServer();
+    if (!tokens.hasSession()) {
       setState(anonymous(null));
       return;
     }
@@ -80,9 +95,9 @@ export function createAuthStore({ tokens, api, session }: AuthStoreOptions): Aut
       const user = await api.getMe();
       setState({ status: 'authenticated', user, notice: null });
     } catch (error) {
-      if (isApiError(error) && error.kind === 'not_found' && tokens.getRefresh()) {
+      if (isApiError(error) && error.kind === 'not_found' && tokens.hasSession()) {
         session.end('removed');
-      } else if (tokens.getRefresh() === null) {
+      } else if (!tokens.hasSession()) {
         // The session was ended while restoring; handleSessionEnded already set the state.
         if (state.status === 'loading') setState(anonymous(null));
       } else {
@@ -113,13 +128,12 @@ export function createAuthStore({ tokens, api, session }: AuthStoreOptions): Aut
     bootstrap,
 
     async signIn(email, password) {
-      const pair = await api.login(email, password);
-      tokens.set(pair);
+      tokens.set(await api.login(email, password));
       try {
         const user = await api.getMe();
         setState({ status: 'authenticated', user, notice: null });
       } catch (error) {
-        tokens.clear();
+        await endOnServer();
         throw error;
       }
     },
@@ -130,30 +144,14 @@ export function createAuthStore({ tokens, api, session }: AuthStoreOptions): Aut
         setState({ status: 'authenticated', user: await api.getMe(), notice: null });
       } catch {
         // The account exists and the link is used up, so this is not a failure to try again.
-        tokens.clear();
+        await endOnServer();
         setState(anonymous(ACCOUNT_READY_NOTICE));
       }
     },
 
     async signOut() {
-      try {
-        await api.logout();
-      } catch (error) {
-        // An expired access token cannot sign out; get a fresh one so the server really ends the
-        // refresh session. Any other failure (offline, 5xx) is accepted: the local session is
-        // cleared below regardless, and the server one lapses on its own.
-        if (isApiError(error) && error.kind === 'unauthorized' && tokens.getRefresh()) {
-          try {
-            await session.refresh();
-            await api.logout();
-          } catch {
-            // Best effort only.
-          }
-        }
-      } finally {
-        tokens.clear();
-        setState(anonymous(null));
-      }
+      await endOnServer();
+      setState(anonymous(null));
     },
 
     handleSessionEnded(reason) {
@@ -161,11 +159,11 @@ export function createAuthStore({ tokens, api, session }: AuthStoreOptions): Aut
     },
 
     handleStorageChange() {
-      const hasToken = tokens.getRefresh() !== null;
-      if (!hasToken && state.status !== 'anonymous') {
-        tokens.clear();
+      const hasSession = tokens.hasSession();
+      if (!hasSession && state.status !== 'anonymous') {
+        tokens.forgetAccess();
         setState(anonymous(OTHER_TAB_NOTICE));
-      } else if (hasToken && state.status === 'anonymous') {
+      } else if (hasSession && state.status === 'anonymous') {
         // Another tab signed in: join its session.
         void bootstrap();
       }

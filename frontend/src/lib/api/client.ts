@@ -20,7 +20,7 @@ export function createApiClient({
     baseURL,
     timeout: timeoutMs,
     headers: { Accept: 'application/json' },
-    // The API authenticates with a Bearer header, never with cookies.
+    // Only the calls that need the refresh cookie turn this on (lib/auth/auth-api.ts).
     withCredentials: false,
   });
 

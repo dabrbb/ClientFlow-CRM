@@ -345,6 +345,17 @@ describe('AuthService', () => {
 
       expect(usersService.updateRefreshToken).toHaveBeenCalledWith(7, null);
     });
+
+    it('with a refresh token ends only the session of that token', async () => {
+      const hashedRefreshToken = await bcrypt.hash('current', 4);
+      usersService.getUserById.mockResolvedValue(makeUser({ hashedRefreshToken }));
+
+      await expect(service.logout(1, 'a.b.replaced')).resolves.toBe(true);
+      expect(usersService.updateRefreshToken).not.toHaveBeenCalled();
+
+      await expect(service.logout(1, 'a.b.current')).resolves.toBe(true);
+      expect(usersService.updateRefreshToken).toHaveBeenCalledWith(1, null);
+    });
   });
 
   describe('a disabled user', () => {

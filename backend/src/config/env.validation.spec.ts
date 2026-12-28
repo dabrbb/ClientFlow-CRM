@@ -74,6 +74,18 @@ describe('validate', () => {
     });
   });
 
+  describe('REFRESH_COOKIE_SECURE', () => {
+    it.each([undefined, 'true', 'false'])('accepts %s and keeps it as text', (value) => {
+      expect(validate(withEnv({ REFRESH_COOKIE_SECURE: value })).REFRESH_COOKIE_SECURE).toBe(value);
+    });
+
+    it.each(['', '0', 'no', 'FALSE'])('rejects "%s"', (value) => {
+      expect(errorMessageOf(withEnv({ REFRESH_COOKIE_SECURE: value }))).toContain(
+        'REFRESH_COOKIE_SECURE',
+      );
+    });
+  });
+
   describe('PORT', () => {
     it.each(['1', '65535'])('accepts %s', (port) => {
       expect(validate(withEnv({ PORT: port })).PORT).toBe(Number(port));

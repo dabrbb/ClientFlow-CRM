@@ -16,7 +16,7 @@ import {
   User,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
-import request from 'supertest';
+import request, { type Response } from 'supertest';
 import type { App } from 'supertest/types';
 import {
   ActivityListResponseDto,
@@ -42,6 +42,9 @@ import { ColleagueResponseDto } from 'src/users/dto/colleague-response.dto';
 import { UserResponseDto } from 'src/users/dto/user-response.dto';
 import { buildOpenApiDocument } from './setup-swagger';
 
+// The refresh cookie of an answer, as a browser would send it back.
+const cookieOf = (response: Response) => response.get('Set-Cookie')?.[0].split(';')[0] ?? '';
+
 interface Schema {
   properties?: Record<string, { $ref?: string }>;
 }
@@ -51,8 +54,8 @@ interface Schema {
 const STATUS_TABLE: Record<string, [success: number, errors: number[]]> = {
   'GET /': [200, []],
   'POST /auth/login': [200, [400, 401, 403, 429]],
-  'POST /auth/invitation/accept': [201, [400, 404, 409, 429]],
-  'POST /auth/logout': [200, [401]],
+  'POST /auth/invitation/accept': [201, [400, 403, 404, 409, 429]],
+  'POST /auth/logout': [200, [401, 403, 404]],
   'POST /auth/refresh': [200, [401, 403, 404]],
   'GET /users/me': [200, [401, 404]],
   'GET /users/colleagues': [200, [401]],
@@ -380,16 +383,13 @@ describe('The documented contract against the real code', () => {
         .expect(200);
       expect(keysOf(login.body as object)).toEqual(schemaKeys('AuthTokensResponseDto'));
 
-      const { accessToken, refreshToken } = login.body as {
-        accessToken: string;
-        refreshToken: string;
-      };
+      const { accessToken } = login.body as { accessToken: string };
       const stored = prisma.user.update.mock.calls.at(-1)?.[0].data.hashedRefreshToken as string;
       prisma.user.findUnique.mockResolvedValue({ ...aUser, hashedRefreshToken: stored });
 
       const refreshed = await request(app.getHttpServer())
         .post('/auth/refresh')
-        .set('Authorization', `Bearer ${refreshToken}`)
+        .set('Cookie', cookieOf(login))
         .expect(200);
       expect(keysOf(refreshed.body as object)).toEqual(schemaKeys('AuthTokensResponseDto'));
 
@@ -418,14 +418,12 @@ describe('The documented contract against the real code', () => {
         .post('/auth/login')
         .send({ email: body.email, password: body.password })
         .expect(200);
-      const { accessToken, refreshToken } = login.body as {
-        accessToken: string;
-        refreshToken: string;
-      };
+      const { accessToken } = login.body as { accessToken: string };
+      const refreshToken = cookieOf(login).split('=')[1];
 
       await request(app.getHttpServer())
         .post('/auth/refresh')
-        .set('Authorization', `Bearer ${accessToken}`)
+        .set('Cookie', `cf_refresh=${accessToken}`)
         .expect(401);
       await request(app.getHttpServer())
         .post('/auth/logout')
@@ -486,7 +484,7 @@ describe('The documented contract against the real code', () => {
       prisma.user.findUnique.mockResolvedValue(null);
       const res = await request(app.getHttpServer())
         .post('/auth/refresh')
-        .set('Authorization', `Bearer ${(login.body as { refreshToken: string }).refreshToken}`);
+        .set('Cookie', cookieOf(login));
 
       expect(res.status).toBe(404);
       expect(keysOf(res.body as object)).toEqual(schemaKeys('ErrorResponseDto'));

@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -116,6 +117,11 @@ export class EnvironmentVariables {
   @Min(0)
   @Max(10)
   TRUST_PROXY_HOPS?: number;
+
+  // See RefreshCookie. Kept as text: the implicit conversion would turn 'false' into true.
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  REFRESH_COOKIE_SECURE?: string;
 
   @Validate(CorsOriginsConstraint)
   CORS_ORIGIN?: string;

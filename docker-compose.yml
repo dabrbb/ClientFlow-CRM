@@ -63,6 +63,8 @@ services:
       JWT_REFRESH_EXPIRES: ${JWT_REFRESH_EXPIRES:-7d}
       # Empty (the default) keeps CORS off; set exact origins such as http://localhost:5173.
       CORS_ORIGIN: ${CORS_ORIGIN:-}
+      # Off because this stack speaks plain http. Turn it on together with HTTPS.
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
       # The web service is one proxy in front of the API: take the visitor's address from it.
       TRUST_PROXY_HOPS: '1'
     ports:

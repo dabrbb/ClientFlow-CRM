@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in
-         * @description Returns an access token and a refresh token. Signing in replaces the previous refresh session of this user. The error text is the same for an unknown email and a wrong password.
+         * @description Returns an access token and sets the refresh token as an HttpOnly cookie. Signing in replaces the previous refresh session of this user. The error text is the same for an unknown email and a wrong password.
          */
         post: operations["AuthController_login"];
         delete?: never;
@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Create an account from an invitation
-         * @description The email and the role come from the invitation. Signs the new user in. The link works once. An admin invites with POST /invitations; the first admin comes from the seed.
+         * @description The email and the role come from the invitation. Signs the new user in, like POST /auth/login. The link works once. An admin invites with POST /invitations; the first admin comes from the seed.
          */
         post: operations["AuthController_acceptInvitation"];
         delete?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * Sign out
-         * @description Takes the ACCESS token in the Authorization header and ends the refresh session: the stored refresh token stops working. The access token itself stays valid until it expires.
+         * @description Takes the ACCESS token in the Authorization header, or the refresh cookie when that token is missing or expired. Ends the refresh session and removes the cookie. A cookie that is no longer the current one is only removed. The access token stays valid until it expires.
          */
         post: operations["AuthController_logout"];
         delete?: never;
@@ -114,8 +114,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Get a new pair of tokens
-         * @description Takes the REFRESH token (not the access token) in the Authorization header. Both tokens are replaced, and the old refresh token stops working.
+         * Get a new access token
+         * @description Takes the refresh token from its cookie, not from a header or the body. The cookie is replaced too, and the old refresh token stops working.
          */
         post: operations["AuthController_refreshTokens"];
         delete?: never;
@@ -666,8 +666,6 @@ export interface components {
         AuthTokensResponseDto: {
             /** @description Short-lived JWT for the Authorization header of every request */
             accessToken: string;
-            /** @description Long-lived JWT, accepted only by POST /auth/refresh. One refresh session per user: signing in again or refreshing invalidates the previous refresh token. */
-            refreshToken: string;
         };
         ErrorResponseDto: {
             /** @example 404 */
@@ -729,8 +727,6 @@ export interface components {
         AcceptInvitationResponseDto: {
             /** @description Short-lived JWT for the Authorization header of every request */
             accessToken: string;
-            /** @description Long-lived JWT, accepted only by POST /auth/refresh. One refresh session per user: signing in again or refreshing invalidates the previous refresh token. */
-            refreshToken: string;
             user: components["schemas"]["NewUserDto"];
         };
         UserResponseDto: {
@@ -1300,7 +1296,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The password is right, but the account is disabled */
+            /** @description The password is right, but the account is disabled; or a foreign Origin */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1400,6 +1396,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description A foreign Origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             /** @description The link is wrong, expired, used or revoked */
             404: {
                 headers: {
@@ -1456,6 +1461,24 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            /** @description A foreign Origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description The user of the cookie no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
         };
     };
     AuthController_refreshTokens: {
@@ -1484,7 +1507,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
-            /** @description The refresh token is not the current one, or the user is signed out */
+            /** @description Not the current refresh token, a user who is signed out, or a foreign Origin */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -9,11 +9,12 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
+import { RefreshCookie } from './refresh-cookie';
 import { RATE_LIMITS } from './rate-limits';
 
 @Module({
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, RefreshTokenStrategy],
+  providers: [AuthService, JwtStrategy, RefreshTokenStrategy, RefreshCookie],
   imports: [
     UsersModule,
     InvitationsModule,

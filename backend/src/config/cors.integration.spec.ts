@@ -61,7 +61,7 @@ describe('CORS with CORS_ORIGIN set', () => {
     expect(res.headers['access-control-allow-origin']).toBe(ALLOWED);
     expect(res.headers['access-control-allow-headers']).toBe('Authorization,Content-Type');
     expect(res.headers['access-control-allow-methods']).toContain('PATCH');
-    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+    expect(res.headers['access-control-allow-credentials']).toBe('true');
     expect(res.headers['vary']).toContain('Origin');
   });
 
@@ -94,7 +94,6 @@ describe('CORS with CORS_ORIGIN set', () => {
 
     // Without Access-Control-Allow-Origin the browser rejects the preflight, whatever else is sent.
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
-    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
   });
 
   it('does not allow another origin on a real request', async () => {

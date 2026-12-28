@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { errorBody, sendJson, startServer, type TestServer } from '@/test/http-server';
 
 export const TEST_EMAIL = 'ann@example.com';
@@ -22,6 +22,10 @@ export interface FakeAuthApi {
   /** Pretends another device signed in: the current refresh token stops working. */
   rotateElsewhere: () => void;
   close: () => Promise<void>;
+}
+
+function refreshCookie(req: IncomingMessage): string | null {
+  return /cf_refresh=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? null;
 }
 
 function bearer(req: IncomingMessage): string {
@@ -49,13 +53,14 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
   let refreshMode: RefreshMode = 'ok';
   let refreshDelay = 0;
 
-  const issue = () => {
+  const issue = (res?: ServerResponse) => {
     counter += 1;
     const accessToken = `access-${counter}`;
     const refreshToken = `refresh-${counter}`;
     validAccess.add(accessToken);
     currentRefresh = refreshToken;
-    return { accessToken, refreshToken };
+    res?.setHeader('Set-Cookie', `cf_refresh=${refreshToken}; Path=/auth; HttpOnly`);
+    return { accessToken };
   };
   const authorized = (req: IncomingMessage) => validAccess.has(bearer(req));
 
@@ -66,7 +71,7 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
       if (req.method === 'POST' && url === '/auth/login') {
         const body = await readJson(req);
         if (body.email === TEST_EMAIL && body.password === TEST_PASSWORD) {
-          return sendJson(res, 200, issue());
+          return sendJson(res, 200, issue(res));
         }
         return sendJson(
           res,
@@ -81,7 +86,7 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
           return sendJson(res, 404, errorBody(404, 'Not Found', 'This invitation does not work'));
         return url.endsWith('/check')
           ? sendJson(res, 200, { email: TEST_EMAIL, role: 'MANAGER', expiresAt: '2027-01-04' })
-          : sendJson(res, 201, { ...issue(), user: { id: 1, email: TEST_EMAIL } });
+          : sendJson(res, 201, { ...issue(res), user: { id: 1, email: TEST_EMAIL } });
       }
 
       if (req.method === 'POST' && url === '/auth/refresh') {
@@ -96,17 +101,22 @@ export async function startFakeAuthApi(): Promise<FakeAuthApi> {
           return res.end('<html>Service Unavailable</html>');
         }
         if (refreshMode === 'garbage') return sendJson(res, 200, { hello: 'world' });
-        if (currentRefresh === null || bearer(req) !== currentRefresh) {
+        if (currentRefresh === null || refreshCookie(req) !== currentRefresh) {
           return sendJson(res, 403, errorBody(403, 'Forbidden', 'Access denied'));
         }
-        return sendJson(res, 200, issue());
+        return sendJson(res, 200, issue(res));
       }
 
       if (req.method === 'POST' && url === '/auth/logout') {
         logoutCalls += 1;
-        if (!authorized(req))
+        const cookie = refreshCookie(req);
+        if (!authorized(req) && cookie === null)
           return sendJson(res, 401, errorBody(401, 'Unauthorized', 'Unauthorized'));
-        currentRefresh = null;
+        if (authorized(req) || cookie === currentRefresh) currentRefresh = null;
+        res.setHeader(
+          'Set-Cookie',
+          'cf_refresh=; Path=/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+        );
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         return res.end('true');
       }

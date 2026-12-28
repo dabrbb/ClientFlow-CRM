@@ -45,8 +45,8 @@ export function parseCorsOrigins(raw: string | undefined): string[] {
   return [...new Set(raw.split(',').map((part) => part.trim()))];
 }
 
-// Returns whether CORS was enabled. The API authenticates with a Bearer header, never with
-// cookies, so credentials stay off and only the headers the API reads are allowed.
+// Returns whether CORS was enabled. Credentials let the listed origins receive and send the refresh
+// cookie (see SameOriginGuard); everything else is authenticated with the Bearer header.
 export function setupCors(
   app: INestApplication,
   rawOrigins: string | undefined = process.env.CORS_ORIGIN,
@@ -59,6 +59,7 @@ export function setupCors(
   app.enableCors({
     origin: origins,
     allowedHeaders: ['Authorization', 'Content-Type'],
+    credentials: true,
   });
   return true;
 }

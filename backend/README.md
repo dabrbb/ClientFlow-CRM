@@ -27,7 +27,7 @@ With the server running (and not started with `NODE_ENV=production`):
 
 In production mode neither URL is served (both answer 404). Routes are grouped by tag (Auth, Users, Clients, Deals, Tasks, Notes, Dashboard, Activity log, Health). Each route lists its summary, the access rules, the request and response schemas and the error statuses it can return.
 
-To try protected routes, log in (`POST /auth/login`), copy the `accessToken` and press **Authorize**. There are two schemes: `bearer` takes the access token and is used by every protected route, and `refresh-bearer` takes the refresh token and is used only by `POST /auth/refresh`. `POST /auth/logout` takes the access token.
+To try protected routes, log in (`POST /auth/login`), copy the `accessToken` and press **Authorize**. The browser handles the `refresh-cookie` scheme by itself: after a sign-in in Swagger, refresh and logout work without a token.
 
 The documentation is checked by tests: a route, guard or DTO field that is added or changed without matching annotations fails the suite.
 
@@ -85,18 +85,26 @@ Clients are never physically deleted. Archiving sets `Client.deletedAt`, and res
 - **Archive list** (`GET /clients/archived`). Admin only, `page` and `limit` (default 10, max 100), most recently archived first. Items are full client objects with `deletedAt`.
 - **Activity log.** Archiving writes one `ARCHIVE` record and restoring writes one `RESTORE` record (entity `Client`, no details). Requests that fail write nothing.
 
+## The refresh cookie
+
+Signing in, accepting an invitation and refreshing set the refresh token as the cookie `cf_refresh`: `HttpOnly` (scripts cannot read it), `SameSite=Strict`, `Path=/auth`, and it expires with the token. It is never in a response body and is not accepted from a header, so a client that is not a browser has to keep the cookie (`curl -c jar -b jar`, for example).
+
+- **Other sites are refused.** A browser sends a cookie by itself, so the four routes that set or read it check the `Origin` header: only the address the request came to and the origins of `CORS_ORIGIN` pass, anything else is a **403**. A request without `Origin` is not from a browser and passes.
+- **Sign-out** works with the cookie alone, so an expired access token does not get in the way. A cookie that is no longer the current one is removed without ending the newer session.
+- **Behind a proxy with a prefix** the path must be rewritten, as `proxy_cookie_path` does in `frontend/nginx.conf`, and the `Host` header must be passed on unchanged.
+
 ## API
 
-`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token in `Authorization: Bearer <token>`; every other route takes the **access** token the same way. Request and response schemas are in Swagger UI.
+`GET /`, `POST /auth/login` and the two `/auth/invitation` routes are public. `POST /auth/refresh` takes the **refresh** token from its cookie; every other route takes the **access** token in `Authorization: Bearer <token>`. Request and response schemas are in Swagger UI.
 
 | Method | Route | Access | Description |
 |---|---|---|---|
 | GET | `/` | public | Health check: `name`, `status`, `version` |
 | POST | `/auth/invitation/check` | public | Whom an invitation is for: `email`, `role`, `expiresAt` |
-| POST | `/auth/invitation/accept` | public | Create the account of an invitation, returns tokens and the user |
-| POST | `/auth/login` | public | Log in, returns tokens |
-| POST | `/auth/refresh` | refresh token | Exchange a refresh token for a new pair |
-| POST | `/auth/logout` | signed in | End the refresh session (send the access token) |
+| POST | `/auth/invitation/accept` | public | Create the account of an invitation, returns the access token and the user, sets the refresh cookie |
+| POST | `/auth/login` | public | Log in, returns the access token, sets the refresh cookie |
+| POST | `/auth/refresh` | refresh cookie | Exchange the refresh cookie for a new access token and a new cookie |
+| POST | `/auth/logout` | signed in | End the refresh session (the access token or the refresh cookie) |
 | GET | `/users/me` | signed in | Current user |
 | GET | `/users/colleagues` | signed in | Everyone who is not disabled, as `id`, `name`, `role` |
 | GET | `/users` | **ADMIN** | All users |
@@ -165,6 +173,7 @@ Read from `backend/.env` (copy `.env.example`) and validated at startup: the app
 | `JWT_ACCESS_EXPIRES` | yes | lifetime of the access token: a number plus a unit (`ms`, `s`, `m`, `h`, `d`, `w`, `y`), for example `15m` |
 | `JWT_REFRESH_EXPIRES` | yes | lifetime of the refresh token, same format, for example `7d` |
 | `TRUST_PROXY_HOPS` | no | how many proxies stand in front of the API (0 to 10, default 0). With a proxy the visitor's address is read from `X-Forwarded-For`; without one keep 0, or anyone can fake an address and get around the limits on attempts. Docker Compose sets 1 for its nginx |
+| `REFRESH_COOKIE_SECURE` | no | `true` (default) or `false`. With `true` browsers keep the refresh cookie only over HTTPS (most also on `localhost`); `false` is for plain HTTP. Docker Compose sets `false` until it has HTTPS |
 | `CORS_ORIGIN` | no | browser origins allowed to call the API: one exact origin or a comma-separated list, for example `http://localhost:5173`. Scheme, host and optional port only: no path, no trailing slash, no `*`. Unset or empty means CORS is off (browsers of other origins are not allowed). An invalid value stops the app at startup |
 
 **JWT secrets.** The app refuses to start, whatever `NODE_ENV` is, when a secret begins with `change-me` (in any letter case, also after leading spaces) or when the two secrets are the same. The placeholders in `.env.example` are public, so anyone could sign tokens with them, and with one shared secret a refresh token would be accepted as an access token. The error names the variable and never shows its value. Changing the secrets signs everyone out.

@@ -72,7 +72,7 @@ describe('setupCors', () => {
     return { app: { enableCors } as unknown as INestApplication, enableCors };
   };
 
-  it('enables CORS for exactly the configured origins, without credentials', () => {
+  it('enables CORS for exactly the configured origins, with the refresh cookie', () => {
     const { app, enableCors } = createApp();
 
     expect(setupCors(app, 'http://localhost:5173,http://127.0.0.1:5173')).toBe(true);
@@ -81,6 +81,7 @@ describe('setupCors', () => {
     expect(enableCors).toHaveBeenCalledWith({
       origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
       allowedHeaders: ['Authorization', 'Content-Type'],
+      credentials: true,
     });
   });
 
