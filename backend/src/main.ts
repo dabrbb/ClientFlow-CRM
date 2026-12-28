@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { setupCors } from 'src/config/cors';
+import { setupSecurityHeaders } from 'src/config/security-headers';
 import { setupTrustProxy } from 'src/config/trust-proxy';
 import { setupSwagger } from 'src/swagger/setup-swagger';
 
@@ -20,6 +21,7 @@ async function start() {
   );
 
   setupTrustProxy(app);
+  setupSecurityHeaders(app);
   setupCors(app);
   setupSwagger(app);
 
